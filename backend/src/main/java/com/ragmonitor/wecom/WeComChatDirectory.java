@@ -1,5 +1,8 @@
 package com.ragmonitor.wecom;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -12,24 +15,58 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 群会话 ID → 群名 的本地映射表（记事本可编辑的 properties 文件）。
+ * 群会话 ID → 群名 映射表。
  *
  * <p>企业微信智能机器人回调只提供 {@code chatid}，不提供群名。运维在
- * {@code backend/wecom-chat-names.properties} 里按「chatid=群名」一行一个填写，
- * 前端待处理只显示这里配置的群名。每次查询时按文件修改时间判断是否重读，
- * 保存后无需重启后端。</p>
+ * 项目根目录 {@code .env} 的 {@code WECOM_CHAT_NAMES_JSON} 里按
+ * {@code {"chatid":"群名"}} 填写，前端待处理只显示这里配置的群名。
+ * 旧版 {@code wecom-chat-names.properties} 文件仍作为兼容回退。</p>
  */
+@Slf4j
 @Component
 public class WeComChatDirectory {
     private final Path file;
+    private final Map<String, String> envCache;
     private volatile long lastModified = Long.MIN_VALUE;
     private volatile Map<String, String> cache = Map.of();
 
-    public WeComChatDirectory(@Value("${app.wecom.chat-names-file:wecom-chat-names.properties}") String path) {
+    public WeComChatDirectory(@Value("${app.wecom.chat-names-file:wecom-chat-names.properties}") String path,
+                              @Value("${app.wecom.chat-names-json:}") String namesJson,
+                              ObjectMapper objectMapper) {
         this.file = Paths.get(path);
+        this.envCache = parseEnv(namesJson, objectMapper);
+    }
+
+    private static Map<String, String> parseEnv(String json, ObjectMapper objectMapper) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            JsonNode node = objectMapper.readTree(repairLatin1Utf8(json));
+            if (node == null || !node.isObject()) return Map.of();
+            Map<String, String> map = new LinkedHashMap<>();
+            node.fields().forEachRemaining(entry -> {
+                if (!entry.getValue().isTextual()) return;
+                String key = entry.getKey().trim();
+                String value = entry.getValue().asText().trim();
+                if (!key.isEmpty() && !value.isEmpty()) map.put(key, value);
+            });
+            return Map.copyOf(map);
+        } catch (Exception e) {
+            log.warn("WECOM_CHAT_NAMES_JSON 解析失败：{}", e.getMessage());
+            return Map.of();
+        }
+    }
+
+    /** .env 由 Spring 按 ISO-8859-1 读取，中文值需按 UTF-8 还原一次。 */
+    private static String repairLatin1Utf8(String value) {
+        if (value == null || value.isEmpty()) return "";
+        boolean hasLatin1High = value.chars().anyMatch(c -> c >= 0x80 && c <= 0xFF);
+        if (!hasLatin1High) return value;
+        String decoded = new String(value.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
+        return decoded.indexOf('\uFFFD') >= 0 ? value : decoded;
     }
 
     public Map<String, String> all() {
+        if (!envCache.isEmpty()) return envCache;
         try {
             if (!Files.isRegularFile(file)) return Map.of();
             long modified = Files.getLastModifiedTime(file).toMillis();

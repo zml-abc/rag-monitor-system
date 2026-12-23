@@ -3,6 +3,7 @@ package com.ragmonitor.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -12,7 +13,7 @@ import java.util.Set;
 /**
  * 企业微信「会话内容存档」配置。
  *
- * <p>这些配置来自 {@code backend/.env}，经 {@code application.yml} 的
+ * <p>这些配置来自项目根目录 {@code .env}，经 {@code application.yml} 的
  * {@code app.wecom.archive.*} 注入。SDK、私钥和 Secret 都只留在本地，
  * 云端服务器只作为 SOCKS5 转发出口。</p>
  */
@@ -22,6 +23,7 @@ public class WeComArchiveSettings {
     private final String corpId;
     private final String secret;
     private final String privateKeyPath;
+    private final String privateKeyPemBase64;
     private final int publicKeyVersion;
     private final String sdkLibraryPath;
     private final String proxy;
@@ -44,6 +46,7 @@ public class WeComArchiveSettings {
             @Value("${app.wecom.archive.corp-id:}") String corpId,
             @Value("${app.wecom.archive.secret:}") String secret,
             @Value("${app.wecom.archive.private-key-path:}") String privateKeyPath,
+            @Value("${app.wecom.archive.private-key-pem-base64:}") String privateKeyPemBase64,
             @Value("${app.wecom.archive.public-key-version:1}") int publicKeyVersion,
             @Value("${app.wecom.archive.sdk-library-path:}") String sdkLibraryPath,
             @Value("${app.wecom.archive.proxy:}") String proxy,
@@ -57,16 +60,17 @@ public class WeComArchiveSettings {
             @Value("${app.wecom.archive.include-direct:false}") boolean includeDirect,
             @Value("${app.wecom.archive.target-group-names:}") String targetGroupNames,
             @Value("${app.wecom.archive.form-api-base-url:http://127.0.0.1:8000}") String formApiBaseUrl,
-            @Value("${app.wecom.archive.file-dir:runtime/archive-files}") String fileDir,
+            @Value("${app.wecom.archive.file-dir:backend/runtime/archive-files}") String fileDir,
             @Value("${app.wecom.archive.file-parse-enabled:false}") boolean fileParseEnabled,
             @Value("${app.wecom.archive.notify-enabled:false}") boolean notifyEnabled
     ) {
         this.enabled = enabled;
         this.corpId = clean(corpId);
         this.secret = clean(secret);
-        this.privateKeyPath = clean(privateKeyPath);
+        this.privateKeyPath = resolveProjectPath(clean(privateKeyPath));
+        this.privateKeyPemBase64 = clean(privateKeyPemBase64);
         this.publicKeyVersion = Math.max(1, publicKeyVersion);
-        this.sdkLibraryPath = clean(sdkLibraryPath);
+        this.sdkLibraryPath = resolveProjectPath(clean(sdkLibraryPath));
         this.proxy = clean(proxy);
         this.proxyUsername = clean(proxyUsername);
         this.proxyPassword = proxyPassword == null ? "" : proxyPassword.trim();
@@ -80,13 +84,28 @@ public class WeComArchiveSettings {
         this.targetGroupNames = parseRoomIds(repairLatin1Utf8(targetGroupNames));
         this.formApiBaseUrl = clean(formApiBaseUrl).isEmpty()
                 ? "http://127.0.0.1:8000" : clean(formApiBaseUrl).replaceAll("/+$", "");
-        this.fileDir = clean(fileDir).isEmpty() ? "runtime/archive-files" : clean(fileDir);
+        this.fileDir = resolveProjectPath(clean(fileDir).isEmpty() ? "backend/runtime/archive-files" : clean(fileDir));
         this.fileParseEnabled = fileParseEnabled;
         this.notifyEnabled = notifyEnabled;
     }
 
     private static String clean(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    /** 配置中的相对路径统一相对项目根目录解析（支持从项目根目录或 backend 目录启动）。 */
+    private static String resolveProjectPath(String value) {
+        if (value == null || value.isBlank()) return "";
+        Path path = Path.of(value);
+        if (path.isAbsolute()) return path.normalize().toString();
+        Path dir = Path.of("").toAbsolutePath().normalize();
+        for (Path p = dir; p != null; p = p.getParent()) {
+            if (Files.isRegularFile(p.resolve("backend").resolve("pom.xml"))
+                    && Files.isDirectory(p.resolve("backend-python"))) {
+                return p.resolve(path).normalize().toString();
+            }
+        }
+        return dir.resolve(path).normalize().toString();
     }
 
     private static Set<String> parseRoomIds(String text) {
@@ -123,6 +142,10 @@ public class WeComArchiveSettings {
 
     public String privateKeyPath() {
         return privateKeyPath;
+    }
+
+    public String privateKeyPemBase64() {
+        return privateKeyPemBase64;
     }
 
     public int publicKeyVersion() {
@@ -206,6 +229,7 @@ public class WeComArchiveSettings {
     /** 本地 SDK 正常拉取所需的关键配置是否齐全。 */
     public boolean configured() {
         return enabled && !corpId.isBlank() && !secret.isBlank()
-                && !privateKeyPath.isBlank() && !sdkLibraryPath.isBlank();
+                && (!privateKeyPath.isBlank() || !privateKeyPemBase64.isBlank())
+                && !sdkLibraryPath.isBlank();
     }
 }

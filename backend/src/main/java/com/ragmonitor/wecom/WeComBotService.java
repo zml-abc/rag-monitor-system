@@ -48,7 +48,7 @@ public class WeComBotService {
     /** 群里 @机器人 时，正文可能带着“@机器人名 ”，提问前去掉；后面紧跟标点也要截断，避免把问题一起吃掉。 */
     private static final Pattern MENTION = Pattern.compile(
             "^[\\s\\u2005]*(?:@[^\\s@\\u2005，,。；;：:！!？?、]+(?:[，,。；;：:！!？?、]+|[\\s\\u2005]+|$))+");
-    /** 群内自助查询 chatid 的命令（管理员复制到 wecom-chat-names.properties 做映射）。 */
+    /** 群内自助查询 chatid 的命令（管理员把映射写入根目录 .env 的 WECOM_CHAT_NAMES_JSON）。 */
     private static final Set<String> GROUP_ID_COMMANDS = Set.of(
             "群id", "本群id", "获取群id", "获取群号", "群号", "本群号", "群编号", "本群编号");
     private static final int MAX_QUESTION_CHARS = 1000;

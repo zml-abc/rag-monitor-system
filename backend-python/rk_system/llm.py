@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """模型接入：OpenAI 兼容 chat/completions（DeepSeek、通义、Ollama 等）。
-配置保存在本机 rk_system/out/model_config.json，API Key 不回传到前端（只返回 has_key）。
+配置优先读取项目根目录 .env 的 RK_MODEL_CONFIG_JSON（页面保存时写回该变量）；
+旧版 rk_system/out/model_config.json 仍可作为兼容回退。API Key 不回传到前端。
 云端模型必须显式勾选 allow_cloud 才会调用；本机地址（localhost/127.0.0.1）不需要。
 """
 import base64
@@ -16,6 +17,7 @@ import urllib.request
 import uuid
 
 from . import config
+from .envfile import set_env_value
 
 FILE = os.path.join(config.OUT_DIR, "model_config.json")
 _LOCK = threading.Lock()
@@ -56,6 +58,14 @@ def _clean_model_brand(value):
 
 
 def _load():
+    raw = os.environ.get("RK_MODEL_CONFIG_JSON", "").strip()
+    if raw:
+        try:
+            data = json.loads(raw)
+            if isinstance(data, dict) and isinstance(data.get("profiles"), list):
+                return data
+        except Exception:
+            pass
     if not os.path.exists(FILE):
         return json.loads(json.dumps(DEFAULTS))
     try:
@@ -69,6 +79,11 @@ def _load():
 
 
 def _save(data):
+    if os.environ.get("RK_MODEL_CONFIG_JSON") is not None:
+        text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+        set_env_value("RK_MODEL_CONFIG_JSON", text)
+        os.environ["RK_MODEL_CONFIG_JSON"] = text
+        return
     tmp = FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)

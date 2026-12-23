@@ -244,11 +244,20 @@ public class WeComArchiveClient {
         if (current != null) return current;
         synchronized (sdkLock) {
             if (privateKey != null) return privateKey;
-            if (settings.privateKeyPath().isBlank()) {
-                throw new WeComArchiveException(-1, "未配置 WECOM_PRIVATE_KEY_PATH");
+            boolean inline = !settings.privateKeyPemBase64().isBlank();
+            if (!inline && settings.privateKeyPath().isBlank()) {
+                throw new WeComArchiveException(-1,
+                        "未配置 WECOM_PRIVATE_KEY_PEM_BASE64 或 WECOM_PRIVATE_KEY_PATH");
             }
+            String source = inline ? "WECOM_PRIVATE_KEY_PEM_BASE64" : settings.privateKeyPath();
             try {
-                String pem = Files.readString(Path.of(settings.privateKeyPath()), StandardCharsets.UTF_8);
+                String pem;
+                if (inline) {
+                    byte[] decoded = Base64.getDecoder().decode(settings.privateKeyPemBase64());
+                    pem = new String(decoded, StandardCharsets.UTF_8);
+                } else {
+                    pem = Files.readString(Path.of(settings.privateKeyPath()), StandardCharsets.UTF_8);
+                }
                 String body = pem.replaceAll("-----BEGIN [^-]+-----", "")
                         .replaceAll("-----END [^-]+-----", "")
                         .replaceAll("\\s", "");
@@ -258,7 +267,7 @@ public class WeComArchiveClient {
                 return privateKey;
             } catch (Exception e) {
                 throw new WeComArchiveException(-1,
-                        "读取会话存档私钥失败 " + settings.privateKeyPath() + "：" + e.getMessage(), e);
+                        "读取会话存档私钥失败 " + source + "：" + e.getMessage(), e);
             }
         }
     }

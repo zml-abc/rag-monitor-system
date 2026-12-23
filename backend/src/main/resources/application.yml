@@ -9,8 +9,9 @@ spring:
   application:
     name: rag-monitor-backend
   config:
-    # 本地私密配置（企微 bot secret、API Key）放 backend/.env，避免写进 yml。
-    import: optional:file:./.env[.properties]
+    # 统一配置在项目根目录 .env（兼容旧版 backend/.env）。
+    # 从 backend 目录启动时 ../.env 是根目录；从项目根目录启动时 ./.env 是根目录。
+    import: optional:file:./.env[.properties],optional:file:../.env[.properties]
   task:
     scheduling:
       # 会话存档轮询、群文件任务、消息清理各自独立调度，避免群文件下载/解析阻塞轮询。
@@ -35,7 +36,7 @@ mybatis-plus:
       id-type: auto
 
 app:
-  # 必须通过环境变量或 backend/.env 配置；留空时管理员登录不可用。
+  # 必须通过项目根目录 .env 或系统环境变量配置；留空时管理员登录不可用。
   admin-password: ${ADMIN_PASSWORD:}
   auth:
     allow-register: ${ALLOW_REGISTER:true}
@@ -66,7 +67,9 @@ app:
       bot-id: ${WECOM_AIBOT_BOT_ID:}
       secret: ${WECOM_AIBOT_SECRET:}
       ws-url: ${WECOM_AIBOT_WS_URL:wss://openws.work.weixin.qq.com}
-      # 群会话ID → 群名映射文件（记事本可编辑，一行一个 chatid=群名），前端待处理只显示群名
+      # 群会话ID → 群名 JSON（{"chatid":"群名"}，由根目录 .env 提供）
+      chat-names-json: ${WECOM_CHAT_NAMES_JSON:}
+      # 兼容旧版 properties 映射文件（一行一个 chatid=群名）；新配置优先用 .env
       chat-names-file: ${WECOM_CHAT_NAMES_FILE:wecom-chat-names.properties}
       # 只允许这些群/会话使用，逗号分隔；留空=不限制（机器人被拉进哪个群都能答）。
       chat-ids: ${WECOM_AIBOT_CHAT_IDS:}
@@ -81,6 +84,7 @@ app:
       corp-id: ${WECOM_CORP_ID:}
       secret: ${WECOM_ARCHIVE_SECRET:}
       private-key-path: ${WECOM_PRIVATE_KEY_PATH:}
+      private-key-pem-base64: ${WECOM_PRIVATE_KEY_PEM_BASE64:}
       public-key-version: ${WECOM_PUBLIC_KEY_VERSION:1}
       sdk-library-path: ${WECOM_SDK_LIBRARY_PATH:}
       proxy: ${WECOM_ARCHIVE_PROXY:}
@@ -99,7 +103,7 @@ app:
       file-parse-enabled: ${WECOM_ARCHIVE_FILE_PARSE_ENABLED:false}
       # 自动表单后端（backend-python FastAPI）地址和下载文件保存目录。
       form-api-base-url: ${WECOM_FORM_API_BASE_URL:http://127.0.0.1:8000}
-      file-dir: ${WECOM_ARCHIVE_FILE_DIR:runtime/archive-files}
+      file-dir: ${WECOM_ARCHIVE_FILE_DIR:backend/runtime/archive-files}
       # 解析缺项后，是否通过现有智能机器人长连接主动推送群提示。
       notify-enabled: ${WECOM_ARCHIVE_NOTIFY_ENABLED:false}
 

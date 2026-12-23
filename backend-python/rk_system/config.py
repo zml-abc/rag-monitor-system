@@ -4,6 +4,11 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
+from .envfile import load_env_file
+
+# 根目录 .env 是三个组件的统一配置入口；系统环境变量 / 命令行临时变量优先。
+load_env_file()
+
 
 def _env_path(name, default):
     """环境变量覆盖路径；未设置时使用仓库内的默认位置（便于团队检出后直接运行）。"""

@@ -52,19 +52,15 @@ npm run dev
 ### 数据模式与后端接口
 
 默认连接 `backend-python` 的 FastAPI 服务，开发环境由 Vite 代理
-`/form-api` → `http://127.0.0.1:8000`。需要离线预览界面时，在 `.env.local`
-中使用内置演示数据：
+`/form-api` → `http://127.0.0.1:8000`。前端读取项目根目录的统一 `.env`；
+需要离线预览界面时，在根目录 `.env` 中使用内置演示数据：
 
 ```dotenv
 VITE_FORM_FILL_MODE=mock
 ```
 
-代理目标默认写在 `vite.config.ts`，本地联调时可以用环境变量改到其他实例：
-
-```powershell
-$env:VITE_FORM_FILL_PROXY_TARGET = 'http://127.0.0.1:8000'
-npm run dev
-```
+代理目标默认写在 `vite.config.ts`，本地联调时可以在根目录 `.env` 里设置
+`VITE_FORM_FILL_PROXY_TARGET` 后重启 `npm run dev`。
 
 也可以跳过代理，直接指定接口地址（后端已开启 CORS）：
 
@@ -113,7 +109,7 @@ cd backend-python
 ## 后端接入
 
 模块默认使用 `src/api/aiReply.ts` 中的演示数据，可以直接预览和操作。
-需要接真实服务时，在 `.env.local` 中设置：
+需要接真实服务时，在项目根目录 `.env` 中设置：
 
 ```dotenv
 VITE_AI_REPLY_MODE=live

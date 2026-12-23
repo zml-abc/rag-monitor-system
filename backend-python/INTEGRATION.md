@@ -160,7 +160,7 @@ POST /api/tasks/item_override
 ## 5. 对接注意事项
 
 1. **单进程**：任务存储是 `out/workbench_tasks.json` + 进程内锁；不要多个实例共用同一个 `RK_OUT_DIR`。
-2. **数据目录**：`RK_OUT_DIR` 保存任务、聊天记录、上传件、生成卡、`model_config.json`（API Key）、`app_settings.json` 和缓存。它是私有运行数据，**不要提交到 Git**；备份只需备份该目录（+ 若要保留模板修改则 `templates_fixed/`）。
+2. **数据目录**：`RK_OUT_DIR` 保存任务、聊天记录、上传件、生成卡、`app_settings.json` 和缓存；模型配置和 API Key 统一在项目根目录 `.env` 的 `RK_MODEL_CONFIG_JSON`（旧版 `out/model_config.json` 仅兼容回退）。它们都是私有运行数据，**不要提交到 Git**。
 3. **重启恢复**：任务结果和生成文件都落盘，重启后可恢复；侧边工具 zip 的 `/download/{id}` 只存在进程内存索引，重启后可能失效（需重跑工具）。
 4. **模型输出需人工复核**：AI 分类、模板特有字段可能不准确；先看 `/api/preview` 的 `row_ai_fields` 并做 `field_override`，再生成。
 5. **金额/项目参数**：`date` 用 `YYYY-MM-DD`；项目参数必须在同一次 `/api/preview|generate` 表单里带上，否则缺项不会消失。

@@ -67,7 +67,7 @@ python run.py                 # 等价于 uvicorn app.main:app --host 127.0.0.1 
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-首次使用需在「模板 / 模型」里配置 Base URL、模型名、API Key，并勾选「允许把当前任务内容发送到该模型（云端）」；不配置模型也可以本地解析 Excel 并生成设备模板卡，但 PDF/图片识别、AI 分类补判、AI 助手需要模型。
+模型方案与 API Key 由项目根目录 `.env` 的 `RK_MODEL_CONFIG_JSON` 提供，也可在页面「模型设置」里修改并写回该 `.env`。不配置模型也可以本地解析 Excel 并生成设备模板卡，但 PDF/图片识别、AI 分类补判、AI 助手需要模型。
 
 ## 接口
 
@@ -82,12 +82,13 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ## 配置项（环境变量）
 
-不设置时全部使用仓库内的默认路径，检出即可用：
+启动时会自动读取项目根目录的 `.env`（已经存在的系统环境变量优先）。不设置时使用仓库内的默认路径：
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
 | `RK_PORT` | `8000` | 端口（`run.py` / `start.bat` 使用；直接 uvicorn 时以 `--port` 为准） |
-| `RK_OUT_DIR` | `rk_system/out` | 运行时数据：任务/聊天记录、上传文件、生成卡、设置、模型 Key、缓存。**必须排除出版本控制** |
+| `RK_OUT_DIR` | `rk_system/out` | 运行时数据：任务/聊天记录、上传文件、生成卡、设置、缓存。**必须排除出版本控制** |
+| `RK_MODEL_CONFIG_JSON` | 空 | 模型方案 JSON（含 API Key）；页面保存模型设置会写回根目录 `.env`。为空时兼容读取 `out/model_config.json` 或默认方案 |
 | `RK_DATA_DIR` | `rk_system/data` | 知识字典目录（分类/单位） |
 | `RK_TEMPLATE_DIR` | `rk_system/templates` | 资产信息卡模板目录 |
 | `RK_GB_CODE_FILE` | `rk_system/data/固定资产等资产基础分类与代码（国标2022版).xlsx` | 国标资产分类源表 |

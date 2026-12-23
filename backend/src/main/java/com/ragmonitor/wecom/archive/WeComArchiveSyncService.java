@@ -87,7 +87,7 @@ public class WeComArchiveSyncService {
         }
         if (!settings.configured()) {
             String error = "会话存档配置不完整（需要 WECOM_ARCHIVE_ENABLED / WECOM_CORP_ID / WECOM_ARCHIVE_SECRET / "
-                    + "WECOM_PRIVATE_KEY_PATH / WECOM_SDK_LIBRARY_PATH）";
+                    + "WECOM_PRIVATE_KEY_PEM_BASE64 或 WECOM_PRIVATE_KEY_PATH / WECOM_SDK_LIBRARY_PATH）";
             return fail(error, null, 0, 0);
         }
 

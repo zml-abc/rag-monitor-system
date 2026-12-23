@@ -38,7 +38,7 @@
 | 生成与校验 | 复制模板只填单元格（不改样式），校验必填/枚举/金额勾稽/分类/日期 | `fill.py`、`validate.py` |
 | 缺项通知 | 缺项清单发企业微信群机器人 | `notify.py`（`RK_WEBHOOK`） |
 | 任务/对话 | 多任务独立保存：上传件、解析、参数、聊天、生成结果；右键删除、搜索、状态筛选、导出备份 | `workbench.py`（`out/workbench_tasks.json`，上限 200） |
-| 模型设置 | OpenAI 兼容（DeepSeek/千帆/Ollama），Key 只存本机，云端需显式勾选 | `llm.py`（`out/model_config.json`） |
+| 模型设置 | OpenAI 兼容（DeepSeek/千帆/Ollama），Key 只存本机，云端需显式勾选 | `llm.py`（根目录 `.env` 的 `RK_MODEL_CONFIG_JSON`，兼容 `out/model_config.json`） |
 | 侧边工具 | PDF→PNG zip、PDF 文字识别、多图 OCR | `pdf_tools.py`、`llm.extract_text_from_image` |
 
 ### 1.3 技术栈与运行形态
@@ -128,7 +128,7 @@ GET  {base}/download/{id}                                  → 文件流（每�
 | 前端 | 内联 HTML/JS（`web.py` 内） | Vue 3 + TS + Vite | 页面需要重做，接口可复用 |
 | 数据存储 | 本地 JSON（`out/`，单进程） | MySQL + MyBatis-Plus | 任务映射要落库，避免多实例抢同一份 JSON |
 | 鉴权 | 无 | `AuthService` 已存在（当前拦截器未注册，接口默认开放） | BFF 层补鉴权与用户隔离 |
-| 模型配置 | 本机 `out/model_config.json`（仓库不含 Key，运行时配置） | `LlmSettings`（`application.yml`/设置页） | 两套 Key 需要明确归属，避免双份维护 |
+| 模型配置 | 根目录 `.env` 的 `RK_MODEL_CONFIG_JSON`（不提交；旧版 `out/model_config.json` 兼容） | `LlmSettings`（`application.yml`/设置页） | 两套 Key 需要明确归属，避免双份维护 |
 | 文件 | 本机路径 + `/download/{id}` | 无文件服务 | BFF 负责流式转发与路径校验 |
 | 并发 | 单进程 + 线程锁，重解析会阻塞 | 多线程 Web | 需要超时、排队或限流 |
 
@@ -342,7 +342,7 @@ components/workbench/form/
 | 4 | Python 运行时只有源码，无 exe/镜像 | **已确认**：3.12 + `requirements.txt` 可跑；形态待定 | 见 §5.1，P0 用主机 venv，交付形态后定 |
 | 5 | 单位/分类/名称映射需对接入单位的合规字典 | 公开版本已移除内部历史字典 | 用 `RK_*` 环境变量或文件提供自己的字典；导入前先小样本验证 |
 | 6 | 模型 Key 可能两套（工作台配置 / rk `model_config.json`） | 待定（见 §9.3 建议） | 由 rk 侧持有 Key，BFF 不读不传；工作台设置页只做状态展示 |
-| 7 | 明文密钥 | **已确认**：属本工作台 Spring 工程，**不在 rk-system 仓库**；rk-system 未提交 Key，只在被忽略的 `out/model_config.json` | 本工程 `application.yml` 的 DeepSeek Key / 企业微信 webhook 挪到环境变量或密钥管理，删掉默认值 |
+| 7 | 明文密钥 | **已确认**：属本工作台 Spring 工程，**不在 rk-system 仓库**；rk-system 未提交 Key，只在被忽略的本机 `.env`（兼容 `out/model_config.json`） | 本工程 `application.yml` 的 DeepSeek Key / 企业微信 webhook 挪到环境变量或密钥管理，删掉默认值 |
 | 8 | `.xls`/`.rar` 依赖外部工具 | 已知限制 | 前端提示"请另存为 xlsx/zip"；`RK_NODE`/`RK_DOC_CLI` 显式配置 |
 | 9 | 费用平摊/捆绑规则是业务约定 | 已知 | 预览页展示 `fee_rows`/`bundles`，生成前人工过目 |
 | 10 | 数据合规（清单含供应商/价格，PDF/图片走云端模型） | 已知 | 默认本地模型；云端必须显式勾选 `allow_cloud`，页面提示"内容会发送到模型" |

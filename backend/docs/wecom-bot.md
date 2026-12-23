@@ -46,10 +46,11 @@ title: 企业微信群机器人接入（智能机器人 · 长连接）
 
 ## 3. 后端配置
 
-### 3.1 推荐：写在 `backend/.env`
+### 3.1 推荐：写在项目根目录 `.env`
 
-`application.yml` 已开启 `spring.config.import: optional:file:./.env[.properties]`，
-在 `backend/` 目录下新建 `.env`（该文件已在 `backend/.gitignore` 中忽略，不要提交）：
+`application.yml` 已通过 `spring.config.import` 读取项目根目录 `.env`（兼容旧版
+`backend/.env`）。在项目根目录复制 `.env.example` 为 `.env` 并填写（该文件已被
+`.gitignore` 忽略，不要提交）：
 
 ```properties
 # 智能机器人（长连接）

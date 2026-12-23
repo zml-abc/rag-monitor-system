@@ -143,7 +143,7 @@ public class TicketService {
     }
 
     /**
-     * 待处理页面展示用的群名：取 wecom-chat-names.properties 里的映射；
+     * 待处理页面展示用的群名：取根目录 .env 的 WECOM_CHAT_NAMES_JSON 映射；
      * 没配映射的企微群聊显示「未命名群聊」，单聊显示「单聊」，非企微来源留空。
      */
     private String conversationName(Ticket ticket) {

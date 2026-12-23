@@ -5,7 +5,7 @@
  * backend-python/INTEGRATION.md。
  *
  * 数据模式
- * - 默认 live：直接调用 FastAPI 后端；仅在 `.env.local` 显式设置
+ * - 默认 live：直接调用 FastAPI 后端；仅在项目根目录 `.env` 显式设置
  *   `VITE_FORM_FILL_MODE=mock` 时才使用内置演示数据（离线预览界面用）。
  * - 默认 base：`/form-api`，由 Vite 代理到 `http://127.0.0.1:8000`；
  *   也可以设置 `VITE_FORM_FILL_BASE_URL` 直连（后端已开启 CORS）。

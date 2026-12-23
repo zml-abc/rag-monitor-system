@@ -10,6 +10,9 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+# 读取项目根目录 .env（包括 RK_PORT）；必须在读取 RK_PORT 之前完成。
+from rk_system import config  # noqa: F401,E402
+
 if __name__ == "__main__":
     import uvicorn
 
