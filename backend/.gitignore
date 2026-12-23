@@ -1,0 +1,12 @@
+# 本地私密配置，禁止提交
+.env
+.env.*
+!.env.example
+wecom-chat-names.properties
+
+# 本地联调临时文件
+.dsh-tmp/
+.dsh-acl-reports/
+
+# 本地运行日志
+logs/

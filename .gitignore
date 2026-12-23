@@ -1,0 +1,111 @@
+# -----------------------------------------------------------------------------
+# Secrets and local configuration
+# -----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.cer
+*.der
+id_rsa*
+id_ed25519*
+**/wecom-chat-names.properties
+**/client_secret*.json
+**/credentials*.json
+**/token*.json
+
+# -----------------------------------------------------------------------------
+# Local runtime data / private business material
+# -----------------------------------------------------------------------------
+.runtime/
+shots/
+tmp/
+acl-recovery/
+.dsh-tmp/
+.dsh-acl-reports/
+.ptc-repl-*.js
+
+backend/client-materials/
+backend/github-mcp-server/
+backend/runtime/
+backend/logs/
+backend-python/rk_system/out/
+backend-python/rk_system/ocr_cache/
+backend-python/rk_system/xls_cache/
+backend-python/rk_system/data/ai_field_map.json
+backend-python/rk_system/data/ai_class_map.json
+backend-python/**/backup-*/
+backend-python/**/__pycache__/
+backend-python/**/*.py[cod]
+backend-python/**/.pytest_cache/
+backend-python/**/.mypy_cache/
+docker/mysql-data/
+
+# -----------------------------------------------------------------------------
+# Build outputs, dependencies and test artefacts
+# -----------------------------------------------------------------------------
+frontend/node_modules/
+frontend/dist/
+frontend/.tmp/
+frontend/.vite-cache/
+frontend/.build-check/
+frontend/.pnpm-store/
+backend/target/
+backend/.mvn/
+**/target/
+**/*.class
+**/*.jar
+**/*.war
+*.log
+logs/
+*.bak
+*.backup
+*.old
+*.orig
+*~
+*.swp
+*.tmp
+coverage/
+*.coverage
+htmlcov/
+*.lcov
+
+# Generated screenshots and local archives
+frontend/preview-*.png
+docs/screenshots/
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+
+# Local databases and native tooling
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+tools/
+
+# -----------------------------------------------------------------------------
+# Editors / operating-system files
+# -----------------------------------------------------------------------------
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.suo
+*.njsproj
+*.sw?

@@ -1,0 +1,108 @@
+server:
+  port: 8080
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: rag-monitor-backend
+  config:
+    # 本地私密配置（企微 bot secret、API Key）放 backend/.env，避免写进 yml。
+    import: optional:file:./.env[.properties]
+  task:
+    scheduling:
+      # 会话存档轮询、群文件任务、消息清理各自独立调度，避免群文件下载/解析阻塞轮询。
+      pool:
+        size: 4
+  datasource:
+    url: "${DB_URL:jdbc:mysql://127.0.0.1:3307/rag_monitor?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}"
+    username: "${DB_USERNAME:rag}"
+    password: "${DB_PASSWORD:}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:schema.sql
+      continue-on-error: false
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+app:
+  # 必须通过环境变量或 backend/.env 配置；留空时管理员登录不可用。
+  admin-password: ${ADMIN_PASSWORD:}
+  auth:
+    allow-register: ${ALLOW_REGISTER:true}
+    session-hours: ${SESSION_HOURS:12}
+    reset-code-in-response: ${RESET_CODE_IN_RESPONSE:false}
+  llm:
+    enabled: true
+    base-url: ${LLM_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${DEEPSEEK_API_KEY:}
+    model: ${LLM_MODEL:deepseek-chat}
+    timeout-seconds: 20
+    max-tokens: 300
+  reply:
+    enabled: true
+    temperature: 0.25
+    max-tokens: 600
+    max-chars: 400
+    verify: true
+    max-retries: 1
+  wecom:
+    webhook-url: ${WECOM_WEBHOOK_URL:}
+    notify-on-fallback: ${WECOM_NOTIFY_ON_FALLBACK:true}
+    public-url: ""
+    # 智能机器人「API 模式 / 长连接」接入：群里 @机器人 的提问走这里，和上面的群机器人
+    # webhook（只能发、不能收）是两条不同的通道。
+    aibot:
+      enabled: ${WECOM_AIBOT_ENABLED:false}
+      bot-id: ${WECOM_AIBOT_BOT_ID:}
+      secret: ${WECOM_AIBOT_SECRET:}
+      ws-url: ${WECOM_AIBOT_WS_URL:wss://openws.work.weixin.qq.com}
+      # 群会话ID → 群名映射文件（记事本可编辑，一行一个 chatid=群名），前端待处理只显示群名
+      chat-names-file: ${WECOM_CHAT_NAMES_FILE:wecom-chat-names.properties}
+      # 只允许这些群/会话使用，逗号分隔；留空=不限制（机器人被拉进哪个群都能答）。
+      chat-ids: ${WECOM_AIBOT_CHAT_IDS:}
+      reply-on-no-match: ${WECOM_AIBOT_REPLY_ON_NO_MATCH:true}
+      reply-on-error: ${WECOM_AIBOT_REPLY_ON_ERROR:true}
+      max-concurrent: ${WECOM_AIBOT_MAX_CONCURRENT:3}
+      timeout-seconds: ${WECOM_AIBOT_TIMEOUT_SECONDS:60}
+      placeholder: ${WECOM_AIBOT_PLACEHOLDER:正在查询知识库，请稍等…}
+    # 会话内容存档：本地 SDK 按 seq 定时拉取，云端服务器只做 SOCKS5 转发。
+    archive:
+      enabled: ${WECOM_ARCHIVE_ENABLED:false}
+      corp-id: ${WECOM_CORP_ID:}
+      secret: ${WECOM_ARCHIVE_SECRET:}
+      private-key-path: ${WECOM_PRIVATE_KEY_PATH:}
+      public-key-version: ${WECOM_PUBLIC_KEY_VERSION:1}
+      sdk-library-path: ${WECOM_SDK_LIBRARY_PATH:}
+      proxy: ${WECOM_ARCHIVE_PROXY:}
+      proxy-username: ${WECOM_ARCHIVE_PROXY_USERNAME:}
+      proxy-password: ${WECOM_ARCHIVE_PROXY_PASSWORD:}
+      # 本地定时轮询间隔（毫秒）、单页条数（最大 1000）、每轮最多拉取页数
+      poll-interval-ms: ${WECOM_ARCHIVE_POLL_INTERVAL_MS:5000}
+      page-size: ${WECOM_ARCHIVE_PAGE_SIZE:200}
+      max-pages-per-run: ${WECOM_ARCHIVE_MAX_PAGES_PER_RUN:10}
+      timeout-seconds: ${WECOM_ARCHIVE_TIMEOUT_SECONDS:20}
+      # 只处理这些群 roomid，逗号分隔；留空=全部群。include-direct=false 时只存群聊。
+      room-ids: ${WECOM_ARCHIVE_ROOM_IDS:}
+      include-direct: ${WECOM_ARCHIVE_INCLUDE_DIRECT:false}
+      # 群文件自动解析：只处理这些群名的文件消息（群名由 msgaudit/groupchat/get 自动解析）。
+      target-group-names: ${WECOM_ARCHIVE_TARGET_GROUP_NAMES:}
+      file-parse-enabled: ${WECOM_ARCHIVE_FILE_PARSE_ENABLED:false}
+      # 自动表单后端（backend-python FastAPI）地址和下载文件保存目录。
+      form-api-base-url: ${WECOM_FORM_API_BASE_URL:http://127.0.0.1:8000}
+      file-dir: ${WECOM_ARCHIVE_FILE_DIR:runtime/archive-files}
+      # 解析缺项后，是否通过现有智能机器人长连接主动推送群提示。
+      notify-enabled: ${WECOM_ARCHIVE_NOTIFY_ENABLED:false}
+
+logging:
+  level:
+    com.ragmonitor: INFO

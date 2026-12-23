@@ -1,0 +1,56 @@
+.mon-tab {
+  text-decoration: none;
+}
+
+.module-card {
+  text-decoration: none;
+}
+
+.ticket-card[type='button'] {
+  width: 100%;
+  text-align: left;
+  font-family: var(--font-ui);
+  color: inherit;
+  cursor: pointer;
+}
+
+.hint {
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 7px;
+}
+
+.rt-warn {
+  color: rgba(230, 214, 178, 0.7);
+}
+
+.k-actions button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(243, 248, 248, 0.48);
+  font-family: var(--font-ui);
+  font-size: 7px;
+  cursor: pointer;
+}
+
+.k-actions button:hover {
+  color: rgba(230, 214, 178, 0.8);
+}
+
+.k-actions button.danger:hover {
+  color: rgba(251, 113, 133, 0.9);
+}
+
+.settings-input input,
+.settings-input select {
+  width: 100%;
+}
+
+.modal-msg.bad {
+  color: rgba(251, 113, 133, 0.8);
+}
+
+button.link:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

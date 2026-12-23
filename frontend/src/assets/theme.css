@@ -1,0 +1,554 @@
+/**
+ * Workbench theme layer
+ *
+ * - 默认（深色）：沿用原来的液体玻璃配色；--ink-rgb 为白色，所有白色系颜色不变。
+ * - .wb-light（浅色）：背景换成浅色水景图，文字换成深色，并提高字号下限。
+ *
+ * design.css / monitor.css 里的白色系颜色已统一改成 rgba(var(--ink-rgb), alpha)，
+ * 金色与青色分别改成 --warm-rgb / --aqua-rgb，切换主题时只需要换这组变量。
+ */
+
+.wb-stage {
+  /* 工作台整体字号放大：小于 11.5px 的文案抬到 11.5px，其余放大约 10%。 */
+  --fs: 1.1;
+  --fs-floor: 11.5px;
+  /* 浮层（账号卡片等）的底色：深色主题用深蓝，浅色主题用白。 */
+  --surface-rgb: 16, 34, 46;
+  --danger-rgb: 253, 164, 180;
+}
+
+.wb-stage.wb-font-large {
+  --fs: 1.18;
+  --fs-floor: 12.5px;
+}
+
+.wb-stage.wb-font-xl {
+  --fs: 1.26;
+  --fs-floor: 13.5px;
+}
+
+/* 大字号下模块卡片内容变高，去掉装饰性的英文小标题，保证四个模块都能完整显示。 */
+.wb-font-large .module-kicker,
+.wb-font-xl .module-kicker {
+  display: none;
+}
+
+.wb-stage.wb-light {
+  --ink-rgb: 15, 41, 56;
+  --warm-rgb: 124, 91, 30;
+  --aqua-rgb: 12, 99, 95;
+  --text: #0f2938;
+  --text-2: rgba(15, 41, 56, 0.8);
+  --text-3: rgba(15, 41, 56, 0.58);
+  --line: rgba(15, 41, 56, 0.12);
+  --line-strong: rgba(15, 41, 56, 0.2);
+  --warm: #7c5b1e;
+  --aqua: #0c635f;
+  --surface-rgb: 255, 255, 255;
+  --danger-rgb: 180, 35, 66;
+  color: var(--text);
+  color-scheme: light;
+}
+
+/* ---------- 浅色背景 ---------- */
+.wb-light .bg {
+  background-image: url("light-bg.jpg");
+  filter: brightness(1.06) saturate(1.02) contrast(0.97);
+}
+
+.wb-light .bg::before {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.08) 34%, rgba(238, 248, 251, 0.16) 74%, rgba(255, 255, 255, 0.24) 100%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.1) 34%, rgba(255, 255, 255, 0) 62%);
+}
+
+.wb-light .bg::after {
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+.wb-light .vignette {
+  background:
+    radial-gradient(circle at 82% 8%, rgba(255, 255, 255, 0.55), transparent 38%),
+    radial-gradient(ellipse at 50% 44%, transparent 55%, rgba(255, 255, 255, 0.34) 100%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.42), transparent 34%);
+}
+
+/* ---------- 玻璃面板 ---------- */
+.wb-light .glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.76) 0%, rgba(255, 255, 255, 0.52) 48%, rgba(255, 255, 255, 0.66) 100%);
+  border-color: rgba(255, 255, 255, 0.92);
+  border-top-color: #ffffff;
+  border-left-color: rgba(255, 255, 255, 0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 44px rgba(29, 74, 98, 0.15);
+  backdrop-filter: blur(22px) saturate(115%);
+  -webkit-backdrop-filter: blur(22px) saturate(115%);
+}
+
+.wb-light .glass::before {
+  background: radial-gradient(ellipse at 17% 0%, rgba(255, 255, 255, 0.85), transparent 46%);
+  opacity: 0.6;
+}
+
+.wb-light .glass::after {
+  border-color: rgba(18, 40, 56, 0.06);
+}
+
+/* 顶部按钮、搜索框改成白色玻璃，避免深色半透明块压在亮背景上。 */
+.wb-stage.wb-light .wb-icon-btn,
+.wb-stage.wb-light .wb-back,
+.wb-stage.wb-light .avatar-top {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.82);
+  color: rgba(15, 41, 56, 0.82);
+  box-shadow: 0 6px 18px rgba(29, 74, 98, 0.1);
+}
+
+.wb-stage.wb-light .wb-icon-btn:hover,
+.wb-stage.wb-light .wb-back:hover {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.wb-light .search,
+.wb-light .search input {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.78);
+  color: rgba(15, 41, 56, 0.82);
+}
+
+.wb-light .search-btn {
+  border-color: rgba(15, 41, 56, 0.16);
+  background: rgba(15, 41, 56, 0.06);
+  color: rgba(15, 41, 56, 0.62);
+}
+
+.wb-light .search-btn:hover {
+  border-color: rgba(15, 41, 56, 0.3);
+  background: rgba(15, 41, 56, 0.12);
+  color: rgba(15, 41, 56, 0.9);
+}
+
+/* 输入框统一白底、深字。 */
+.wb-stage.wb-light input:not(.qa-input),
+.wb-stage.wb-light textarea,
+.wb-stage.wb-light select {
+  background-color: rgba(255, 255, 255, 0.66);
+  border-color: rgba(15, 41, 56, 0.16);
+  color: rgba(15, 41, 56, 0.94);
+}
+
+.wb-stage.wb-light input:not(.qa-input):focus,
+.wb-stage.wb-light textarea:focus,
+.wb-stage.wb-light select:focus {
+  border-color: rgba(15, 41, 56, 0.42);
+  outline: none;
+}
+
+.wb-stage.wb-light input::placeholder,
+.wb-stage.wb-light textarea::placeholder {
+  color: rgba(15, 41, 56, 0.6);
+}
+
+.wb-light .qa-input {
+  color: rgba(15, 41, 56, 0.9);
+}
+
+.wb-light .qa-input::placeholder {
+  color: rgba(15, 41, 56, 0.55);
+}
+
+/* 活动导航项原来是纯白字，浅色下换成深色。 */
+.wb-light .nav-item.active {
+  color: #0f2938;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.4));
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 24px rgba(29, 74, 98, 0.12);
+}
+
+.wb-light .appearance {
+  color: rgba(15, 41, 56, 0.78);
+}
+
+.wb-light .appearance .sw {
+  border-color: rgba(15, 41, 56, 0.24);
+  background: rgba(255, 255, 255, 0.45);
+}
+
+.wb-light .appearance .sw.on {
+  background: rgba(var(--warm-rgb), 0.28);
+  border-color: rgba(var(--warm-rgb), 0.5);
+}
+
+.wb-light .appearance .sw.on::after {
+  background: #7c5b1e;
+}
+
+.wb-light .mon-tab.active {
+  color: rgba(15, 41, 56, 0.96);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.55));
+  border-color: rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 4px 14px rgba(29, 74, 98, 0.1);
+}
+
+.wb-light .chip {
+  border-color: rgba(var(--warm-rgb), 0.35);
+  background: rgba(var(--warm-rgb), 0.1);
+  color: rgba(var(--warm-rgb), 0.92);
+}
+
+.wb-light .chip.plain {
+  border-color: rgba(15, 41, 56, 0.18);
+  background: rgba(255, 255, 255, 0.45);
+  color: rgba(15, 41, 56, 0.68);
+}
+
+/* ---------- 浅色下的字号/对比度校正 ---------- */
+.wb-light .hero h1,
+.wb-light .hero p {
+  text-shadow: none;
+}
+
+.wb-light .eyebrow,
+.wb-light .crumb,
+.wb-light .crumb i,
+.wb-light .brand-sub,
+.wb-light .nav-label,
+.wb-light .who-sub,
+.wb-light .hero p,
+.wb-light .panel-sub,
+.wb-light .panel-foot,
+.wb-light .panel-quote,
+.wb-light .subhead,
+.wb-light .row-kicker,
+.wb-light .row-desc,
+.wb-light .row-arrow,
+.wb-light .link,
+.wb-light .empty-state,
+.wb-light .footline,
+.wb-light .qa-hint,
+.wb-light .qa-chip,
+.wb-light .add-row,
+.wb-light .core-desc,
+.wb-light .core-arrow,
+.wb-light .inbox-add,
+.wb-light .mini-tag,
+.wb-light .next-meta,
+.wb-light .task-metrics .lbl,
+.wb-light .status-quote,
+.wb-light .monitor-hero-meta,
+.wb-light .mon-tab,
+.wb-light .mm-top,
+.wb-light .mm-unit,
+.wb-light .mm-sub,
+.wb-light .filter-pill,
+.wb-light .missed-row,
+.wb-light .aq-answer,
+.wb-light .module-head,
+.wb-light .module-kicker,
+.wb-light .module-desc,
+.wb-light .module-meta,
+.wb-light .module-arrow,
+.wb-light .test-hint,
+.wb-light .test-suggest,
+.wb-light .suggest-chip,
+.wb-light .result-a,
+.wb-light .result-source,
+.wb-light .ms-source,
+.wb-light .wp-bubble,
+.wb-light .th-head,
+.wb-light .th-row,
+.wb-light .gap-row,
+.wb-light .gap-row strong,
+.wb-light .k-head,
+.wb-light .k-a,
+.wb-light .k-cat,
+.wb-light .k-actions,
+.wb-light .tool-btn,
+.wb-light .select-like,
+.wb-light .select-like span,
+.wb-light .field-hint,
+.wb-light .form-note,
+.wb-light .preview-a,
+.wb-light .preview-meta,
+.wb-light .similar-row,
+.wb-light .similar-row .sim-action,
+.wb-light .check-row,
+.wb-light .check-row .tail,
+.wb-light .settings-row label,
+.wb-light .warning-line,
+.wb-light .reply-label,
+.wb-light .reply-hint,
+.wb-light .detail-id,
+.wb-light .detail-meta,
+.wb-light .detail-note,
+.wb-light .ai-draft-actions button,
+.wb-light .ai-draft-head span:last-child,
+.wb-light .ai-draft-text,
+.wb-light .tc-top,
+.wb-light .tc-meta,
+.wb-light .tc-tags span,
+.wb-light .runtime-row,
+.wb-light .seg,
+.wb-light .seg span,
+.wb-light .seg-note,
+.wb-light .stats-strip span,
+.wb-light .pt-desc,
+.wb-light .note-meta,
+.wb-light .activity-row time {
+  color: rgba(15, 41, 56, 0.72);
+}
+
+.wb-light .missed-count,
+.wb-light .ms-muted,
+.wb-light .ms-source span:nth-child(2),
+.wb-light .result-time,
+.wb-light .th-time,
+.wb-light .wp-meta,
+.wb-light .q-id,
+.wb-light .q-meta,
+.wb-light .q-time,
+.wb-light .a-time,
+.wb-light .k-date,
+.wb-light .activity-row time {
+  color: rgba(15, 41, 56, 0.62);
+}
+
+/* 正文/回答保持更高的对比度。 */
+.wb-light .result-a,
+.wb-light .wp-bubble,
+.wb-light .aq-answer,
+.wb-light .k-a,
+.wb-light .preview-a,
+.wb-light .ai-draft-text,
+.wb-light .similar-row .sim-q {
+  color: rgba(15, 41, 56, 0.84);
+}
+
+.wb-light .blank-copy {
+  color: rgba(15, 41, 56, 0.65);
+}
+
+.wb-light .test-suggest {
+  color: rgba(15, 41, 56, 0.78);
+}
+
+.wb-light .blank-point {
+  color: rgba(15, 41, 56, 0.58);
+}
+
+.wb-light .mon-foot {
+  color: rgba(15, 41, 56, 0.55);
+}
+
+.wb-stage.wb-light .mon-foot {
+  color: rgba(15, 41, 56, 0.62);
+}
+
+.wb-stage.wb-light .link.bare-link {
+  color: rgba(15, 41, 56, 0.78);
+}
+
+.wb-stage.wb-light .ghost-btn {
+  color: rgba(15, 41, 56, 0.74);
+  border-color: rgba(15, 41, 56, 0.2);
+  background: rgba(255, 255, 255, 0.44);
+}
+
+.wb-stage.wb-light .ghost-btn:hover {
+  color: rgba(15, 41, 56, 0.92);
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.wb-stage.wb-light .check,
+.wb-stage.wb-light .check-row {
+  color: rgba(15, 41, 56, 0.72);
+}
+
+.wb-stage.wb-light .ai-draft-actions button {
+  color: rgba(15, 41, 56, 0.74);
+  border-color: rgba(15, 41, 56, 0.2);
+  background: rgba(255, 255, 255, 0.44);
+}
+
+.wb-stage.wb-light .ai-draft-actions button:first-child {
+  color: rgba(var(--aqua-rgb), 0.9);
+  border-color: rgba(var(--aqua-rgb), 0.3);
+}
+
+.wb-stage.wb-light .ai-draft-text {
+  color: rgba(15, 41, 56, 0.84);
+}
+
+.wb-stage.wb-light .result-a,
+.wb-stage.wb-light .wp-bubble,
+.wb-stage.wb-light .ai-draft-text,
+.wb-stage.wb-light .preview-a,
+.wb-stage.wb-light .k-a,
+.wb-stage.wb-light .aq-answer {
+  color: rgba(15, 41, 56, 0.9);
+}
+
+.wb-stage.wb-light .ms-source,
+.wb-stage.wb-light .result-source {
+  color: rgba(15, 41, 56, 0.82);
+}
+
+.wb-stage.wb-light .ms-source span:nth-child(2),
+.wb-stage.wb-light .wp-meta {
+  color: rgba(15, 41, 56, 0.66);
+}
+
+.wb-stage.wb-light .wp-label {
+  color: rgba(var(--aqua-rgb), 0.95);
+}
+
+.wb-stage.wb-light .blank-copy {
+  color: rgba(15, 41, 56, 0.68);
+}
+
+.wb-stage.wb-light .blank-point {
+  color: rgba(15, 41, 56, 0.6);
+}
+
+.wb-stage.wb-light .suggest-chip {
+  color: rgba(15, 41, 56, 0.72);
+  border-color: rgba(15, 41, 56, 0.16);
+}
+
+.wb-stage.wb-light .test-error {
+  color: #b42342;
+}
+
+.wb-stage.wb-light .k-search {
+  color: rgba(15, 41, 56, 0.62);
+}
+
+.wb-stage.wb-light .filter-pill:not(.active) {
+  color: rgba(15, 41, 56, 0.72);
+  border-color: rgba(15, 41, 56, 0.14);
+}
+
+.wb-stage.wb-light .settings-input input:disabled {
+  color: rgba(15, 41, 56, 0.55);
+}
+
+.wb-stage.wb-light .nav-item > span:not(.en):not(.slot-index):not(.hollow-dot) {
+  white-space: nowrap;
+}
+
+.wb-light .test-error {
+  color: #b42342;
+}
+
+.wb-light .primary-btn {
+  border-color: rgba(var(--warm-rgb), 0.45);
+  background: rgba(var(--warm-rgb), 0.16);
+  color: rgba(var(--warm-rgb), 0.98);
+}
+
+.wb-light .primary-btn:hover {
+  background: rgba(var(--warm-rgb), 0.24);
+}
+
+.wb-light .q.primary {
+  color: rgba(var(--warm-rgb), 0.96);
+}
+
+.wb-light .q.primary .ic {
+  background: rgba(var(--warm-rgb), 0.1);
+  border-color: rgba(var(--warm-rgb), 0.22);
+  color: rgba(var(--warm-rgb), 0.96);
+}
+
+.wb-light .k-conf.high {
+  color: rgba(var(--aqua-rgb), 0.95);
+  border-color: rgba(var(--aqua-rgb), 0.28);
+  background: rgba(var(--aqua-rgb), 0.08);
+}
+
+.wb-light .k-conf.medium {
+  color: rgba(var(--warm-rgb), 0.92);
+  border-color: rgba(var(--warm-rgb), 0.26);
+  background: rgba(var(--warm-rgb), 0.08);
+}
+
+.wb-light .k-conf.low {
+  color: rgba(15, 41, 56, 0.6);
+  border-color: rgba(15, 41, 56, 0.18);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* ---------- 原生 select 下拉弹层 ---------- */
+/*
+ * Chromium 原生 select 的弹层背景取自 select 自己的 background-color，而工作台输入框
+ * 用的是近乎透明的玻璃底（rgba(255,255,255,.03)），弹层因此退回白底；选项文字又继承
+ * 浅色，深色模式下就变成“白底白字”，只有被选中的那一行因为系统高亮才看得见。
+ * 这里做两道保险：
+ * 1. 深色模式给 select 一个不透明的深底色，让弹层跟着变暗（浅色由上面的 light 规则覆盖）；
+ * 2. 显式给 option 指定底色/字色，即使弹层不跟随 select 也能保证可读。
+ */
+.wb-stage:not(.wb-light) .form-field select,
+.wb-stage:not(.wb-light) .form-select,
+.settings-input select,
+.capture-form select,
+.modal-field select {
+  background-color: #0b1c27;
+}
+
+.form-field select option,
+.form-select option,
+.settings-input select option,
+.capture-form select option,
+.modal-field select option {
+  background-color: #0b1c27;
+  color: rgba(240, 247, 249, 0.94);
+}
+
+.form-field select option:disabled,
+.form-select option:disabled,
+.settings-input select option:disabled,
+.capture-form select option:disabled,
+.modal-field select option:disabled {
+  color: rgba(240, 247, 249, 0.55);
+}
+
+.form-field select option:checked,
+.form-select option:checked,
+.settings-input select option:checked,
+.capture-form select option:checked,
+.modal-field select option:checked {
+  background-color: #1d4553;
+  color: #f4fbfc;
+}
+
+.wb-stage.wb-light .form-field select option,
+.wb-stage.wb-light .form-select option,
+.wb-stage.wb-light .settings-input select option,
+.wb-stage.wb-light .capture-form select option,
+.wb-stage.wb-light .modal-field select option {
+  background-color: #ffffff;
+  color: rgba(15, 41, 56, 0.94);
+}
+
+.wb-stage.wb-light .form-field select option:disabled,
+.wb-stage.wb-light .form-select option:disabled,
+.wb-stage.wb-light .settings-input select option:disabled,
+.wb-stage.wb-light .capture-form select option:disabled,
+.wb-stage.wb-light .modal-field select option:disabled {
+  color: rgba(15, 41, 56, 0.5);
+}
+
+.wb-stage.wb-light .form-field select option:checked,
+.wb-stage.wb-light .form-select option:checked,
+.wb-stage.wb-light .settings-input select option:checked,
+.wb-stage.wb-light .capture-form select option:checked,
+.wb-stage.wb-light .modal-field select option:checked {
+  background-color: #dceff4;
+  color: #0f2938;
+}

@@ -1,0 +1,13 @@
+# Runtime (Python 3.12 tested)
+# Web 层（FastAPI 后端）
+fastapi>=0.115,<1.0
+uvicorn>=0.32
+python-multipart>=0.0.9
+
+# 业务引擎
+openpyxl>=3.1.5
+PyMuPDF>=1.24
+Pillow>=10.0
+pypdf>=4.0
+# Optional: only used by the documentation generator under rk_system/tools
+python-docx>=1.1
