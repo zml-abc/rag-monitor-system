@@ -231,6 +231,13 @@ export interface RuntimeSettings {
   adminPasswordDefault: boolean
   modelActive: boolean
   lastRebuild: string
+  /** 企业微信智能机器人（API 模式 / 长连接） */
+  aibotEnabled: boolean
+  aibotConfigured: boolean
+  aibotBotIdHint: string
+  aibotHasSecret: boolean
+  aibotWsUrl: string
+  aibotChatIds: string[]
 }
 
 export interface SettingsStats {
@@ -248,10 +255,15 @@ export interface SettingsBundle {
 }
 
 export interface SettingsInput {
-  webhook: string
+  webhook?: string
   apiKey: string
   publicUrl: string
   model: string
-  notify: boolean
+  notify?: boolean
   timeoutSeconds: number
+  aibotEnabled?: boolean
+  aibotBotId?: string
+  aibotSecret?: string
+  aibotChatIds?: string
+  aibotWsUrl?: string
 }

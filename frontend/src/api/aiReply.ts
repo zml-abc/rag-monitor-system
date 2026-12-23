@@ -288,6 +288,12 @@ const mockSettings: RuntimeSettings = {
   adminPasswordDefault: false,
   modelActive: true,
   lastRebuild: '今天 08:20',
+  aibotEnabled: true,
+  aibotConfigured: true,
+  aibotBotIdHint: '…DEMO',
+  aibotHasSecret: true,
+  aibotWsUrl: 'wss://openws.work.weixin.qq.com',
+  aibotChatIds: [],
 }
 
 function mockSummary(): MonitorSummary {
@@ -491,6 +497,15 @@ interface RawSettings {
     public_url?: string
     notify_on_fallback?: boolean
     callback_configured?: boolean
+    aibot?: {
+      enabled?: boolean
+      configured?: boolean
+      bot_id?: string
+      has_secret?: boolean
+      ws_url?: string
+      chat_ids?: string[]
+      [key: string]: unknown
+    }
   }
   admin?: { password_is_default?: boolean }
 }
@@ -818,6 +833,7 @@ async function liveSettings(): Promise<SettingsBundle> {
   const stats = statsResponse.data
   const llm = settings.llm || {}
   const wecom = settings.wecom || {}
+  const aibot = wecom.aibot || {}
   const ask = stats.ask || {}
   return {
     settings: {
@@ -833,6 +849,12 @@ async function liveSettings(): Promise<SettingsBundle> {
       adminPasswordDefault: Boolean(settings.admin?.password_is_default),
       modelActive: Boolean(llm.active),
       lastRebuild: '实时生效',
+      aibotEnabled: Boolean(aibot.enabled),
+      aibotConfigured: Boolean(aibot.configured),
+      aibotBotIdHint: String(aibot.bot_id || ''),
+      aibotHasSecret: Boolean(aibot.has_secret),
+      aibotWsUrl: String(aibot.ws_url || 'wss://openws.work.weixin.qq.com'),
+      aibotChatIds: Array.isArray(aibot.chat_ids) ? aibot.chat_ids.map((item) => String(item)) : [],
     },
     stats: {
       online: Number(stats.faq?.active || 0),
@@ -847,12 +869,22 @@ async function liveSettings(): Promise<SettingsBundle> {
 
 async function liveSaveSettings(input: SettingsInput): Promise<SaveResult> {
   try {
+    const wecom: Record<string, unknown> = { public_url: input.publicUrl.trim() }
+    if (input.webhook !== undefined) wecom.webhook_url = input.webhook.trim()
+    if (input.notify !== undefined) wecom.notify_on_fallback = input.notify
+
+    const aibot: Record<string, unknown> = {}
+    if (input.aibotEnabled !== undefined) aibot.enabled = input.aibotEnabled
+    // Bot ID 用掩码回显，留空代表“不修改”，不能把掩码写回数据库。
+    if (input.aibotBotId?.trim()) aibot.bot_id = input.aibotBotId.trim()
+    // Secret 同样不回显，留空保持不变。
+    if (input.aibotSecret?.trim()) aibot.secret = input.aibotSecret.trim()
+    if (input.aibotChatIds !== undefined) aibot.chat_ids = input.aibotChatIds.trim()
+    if (input.aibotWsUrl?.trim()) aibot.ws_url = input.aibotWsUrl.trim()
+    if (Object.keys(aibot).length) wecom.aibot = aibot
+
     const body: Record<string, unknown> = {
-      wecom: {
-        webhook_url: input.webhook.trim(),
-        public_url: input.publicUrl.trim(),
-        notify_on_fallback: input.notify,
-      },
+      wecom,
       llm: {
         api_key: input.apiKey.trim(),
         model: input.model.trim(),
@@ -1145,13 +1177,23 @@ export async function saveSettings(input: SettingsInput): Promise<SaveResult> {
   await sleep()
   mockSettings.publicUrl = input.publicUrl || mockSettings.publicUrl
   mockSettings.model = input.model || mockSettings.model
-  mockSettings.notifyOnFallback = input.notify
+  if (input.notify !== undefined) mockSettings.notifyOnFallback = input.notify
   mockSettings.timeoutSeconds = input.timeoutSeconds
-  if (input.webhook.trim()) {
+  if (input.webhook?.trim()) {
     mockSettings.webhookConfigured = true
     mockSettings.webhookHint = `…${input.webhook.trim().slice(-4)}`
   }
   if (input.apiKey.trim()) mockSettings.apiKeyConfigured = true
+  if (input.aibotEnabled !== undefined) mockSettings.aibotEnabled = input.aibotEnabled
+  if (input.aibotBotId?.trim()) mockSettings.aibotBotIdHint = `…${input.aibotBotId.trim().slice(-4)}`
+  if (input.aibotSecret?.trim()) mockSettings.aibotHasSecret = true
+  if (input.aibotChatIds !== undefined) {
+    mockSettings.aibotChatIds = input.aibotChatIds.split(/[,，\s]+/).map((item) => item.trim()).filter(Boolean)
+  }
+  if (input.aibotWsUrl?.trim()) mockSettings.aibotWsUrl = input.aibotWsUrl.trim()
+  mockSettings.aibotConfigured = mockSettings.aibotEnabled
+    && Boolean(mockSettings.aibotBotIdHint || input.aibotBotId?.trim())
+    && mockSettings.aibotHasSecret
   return { ok: true, message: '已保存，设置已生效' }
 }
 

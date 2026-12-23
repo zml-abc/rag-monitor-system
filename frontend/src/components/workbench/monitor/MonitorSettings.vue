@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { getSettingsBundle, rebuildKnowledgeIndex, saveSettings, testWebhook } from '@/api/aiReply'
+import { getSettingsBundle, rebuildKnowledgeIndex, saveSettings } from '@/api/aiReply'
 import type { RuntimeSettings, SettingsStats } from '@/api/aiReplyTypes'
 
 const emit = defineEmits<{ changed: [] }>()
 
 const bundle = ref<{ settings: RuntimeSettings; stats: SettingsStats } | null>(null)
 const form = ref({
-  webhook: '',
   apiKey: '',
   publicUrl: '',
   model: '',
-  notify: true,
   timeoutSeconds: 15,
+  aibotEnabled: false,
+  aibotBotId: '',
+  aibotSecret: '',
+  aibotChatIds: '',
+  aibotWsUrl: '',
 })
 const loading = ref(true)
 const busy = ref(false)
@@ -21,21 +24,27 @@ const error = ref('')
 
 const settings = computed(() => bundle.value?.settings)
 const stats = computed(() => bundle.value?.stats)
-const webhookPlaceholder = computed(() => {
+const aibotBotIdPlaceholder = computed(() => {
   const value = settings.value
-  if (!value?.webhookConfigured) return '未配置，请输入企业微信机器人 Webhook 地址'
-  return value.webhookHint
-    ? `已配置（key ${value.webhookHint}），留空保持不变`
-    : '已配置（出于安全不回显），留空保持不变'
+  if (value?.aibotBotIdHint) return `已配置（${value.aibotBotIdHint}），留空保持不变`
+  return '请输入企业微信智能机器人的 Bot ID'
 })
+const aibotSecretPlaceholder = computed(() =>
+  settings.value?.aibotHasSecret ? '已配置（出于安全不回显），留空保持不变' : '请输入智能机器人长连接 Secret',
+)
 const apiKeyPlaceholder = computed(() =>
   settings.value?.apiKeyConfigured ? '已配置（出于安全不回显），留空保持不变' : '未配置，请输入大模型 API Key',
 )
 
 const warningLines = computed(() => {
   const lines: Array<{ tone: 'warn' | 'ok'; text: string }> = []
-  if (!settings.value?.callbackConfigured) {
-    lines.push({ tone: 'warn', text: '未配置回调密钥：机器人可主动推送，暂不能接收群消息回调。' })
+  const value = settings.value
+  if (!value?.aibotEnabled) {
+    lines.push({ tone: 'warn', text: '智能机器人已停用：启用并填好 Bot ID、Secret 后，群内 @机器人 才能提问。' })
+  } else if (!value?.aibotConfigured) {
+    lines.push({ tone: 'warn', text: '智能机器人未配置完整：请填写 Bot ID 和长连接 Secret。' })
+  } else {
+    lines.push({ tone: 'ok', text: '智能机器人已配置：群内 @机器人 可直接提问。' })
   }
   lines.push({
     tone: stats.value?.errors ? 'warn' : 'ok',
@@ -51,12 +60,15 @@ async function load(): Promise<void> {
     bundle.value = await getSettingsBundle()
     const value = bundle.value.settings
     form.value = {
-      webhook: '',
       apiKey: '',
       publicUrl: value.publicUrl,
       model: value.model,
-      notify: value.notifyOnFallback,
       timeoutSeconds: value.timeoutSeconds,
+      aibotEnabled: value.aibotEnabled,
+      aibotBotId: '',
+      aibotSecret: '',
+      aibotChatIds: (value.aibotChatIds || []).join(', '),
+      aibotWsUrl: value.aibotWsUrl || 'wss://openws.work.weixin.qq.com',
     }
   } catch {
     error.value = '运行设置读取失败，请检查接口状态。'
@@ -69,13 +81,26 @@ async function save(): Promise<void> {
   busy.value = true
   message.value = '保存中…'
   try {
+    const current = settings.value
+    const aibotChanged = Boolean(current) && (
+      form.value.aibotEnabled !== current?.aibotEnabled
+      || form.value.aibotBotId.trim() !== ''
+      || form.value.aibotSecret.trim() !== ''
+      || form.value.aibotChatIds.trim() !== (current?.aibotChatIds || []).join(', ')
+      || form.value.aibotWsUrl.trim() !== (current?.aibotWsUrl || '')
+    )
     const result = await saveSettings({
-      webhook: form.value.webhook,
       apiKey: form.value.apiKey,
       publicUrl: form.value.publicUrl,
       model: form.value.model,
-      notify: form.value.notify,
       timeoutSeconds: form.value.timeoutSeconds,
+      ...(aibotChanged ? {
+        aibotEnabled: form.value.aibotEnabled,
+        aibotBotId: form.value.aibotBotId,
+        aibotSecret: form.value.aibotSecret,
+        aibotChatIds: form.value.aibotChatIds,
+        aibotWsUrl: form.value.aibotWsUrl,
+      } : {}),
     })
     message.value = result.message
     if (result.ok) {
@@ -84,16 +109,6 @@ async function save(): Promise<void> {
     }
   } catch {
     message.value = '保存失败，请稍后重试。'
-  } finally {
-    busy.value = false
-  }
-}
-
-async function doTestWebhook(): Promise<void> {
-  busy.value = true
-  message.value = '推送测试中…'
-  try {
-    message.value = (await testWebhook()).message
   } finally {
     busy.value = false
   }
@@ -139,15 +154,58 @@ onMounted(load)
 
         <div v-if="loading" class="empty-state">正在读取运行设置…</div>
         <div v-else class="settings-fields">
+          <div class="aibot-head">智能机器人 · 企业微信 API 模式 / 长连接</div>
+
           <div class="settings-row">
-            <label>企业微信 webhook</label>
+            <label>启用智能机器人</label>
+            <div class="settings-input">
+              <select v-model="form.aibotEnabled">
+                <option :value="true">启用</option>
+                <option :value="false">停用</option>
+              </select>
+            </div>
+            <span :class="settings?.aibotConfigured ? 'rt-ok' : 'rt-warn'">{{ settings?.aibotConfigured ? '已配置' : '未配置' }}</span>
+          </div>
+
+          <div class="settings-row">
+            <label>机器人 Bot ID</label>
+            <div class="settings-input">
+              <input v-model="form.aibotBotId" :placeholder="aibotBotIdPlaceholder" autocomplete="off" />
+            </div>
+            <span :class="settings?.aibotBotIdHint ? 'rt-ok' : 'rt-warn'">{{ settings?.aibotBotIdHint ? '已配置' : '必填' }}</span>
+          </div>
+
+          <div class="settings-row">
+            <label>机器人 Secret</label>
             <div class="settings-input">
               <input
-                v-model="form.webhook"
-                :placeholder="webhookPlaceholder"
+                v-model="form.aibotSecret"
+                type="password"
+                :placeholder="aibotSecretPlaceholder"
+                autocomplete="new-password"
               />
             </div>
-            <span :class="settings?.webhookConfigured ? 'rt-ok' : 'rt-warn'">{{ settings?.webhookConfigured ? '已配置' : '未配置' }}</span>
+            <span :class="settings?.aibotHasSecret ? 'rt-ok' : 'rt-warn'">{{ settings?.aibotHasSecret ? '已配置' : '必填' }}</span>
+          </div>
+
+          <div class="settings-row">
+            <label>群白名单</label>
+            <div class="settings-input">
+              <input v-model="form.aibotChatIds" placeholder="留空=不限群；多个群 ID 用逗号分隔" />
+            </div>
+            <span></span>
+          </div>
+
+          <div class="settings-row">
+            <label>长连接地址</label>
+            <div class="settings-input">
+              <input v-model="form.aibotWsUrl" placeholder="wss://openws.work.weixin.qq.com" />
+            </div>
+            <span></span>
+          </div>
+
+          <div class="aibot-help">
+            在企业微信管理后台 → 应用管理 → 智能机器人，把接收消息方式设为「API 模式 / 长连接」，填好 Bot ID、Secret 后把「启用智能机器人」设为启用并保存。群机器人 webhook 只用于答不上来时的项目组提醒，不在群里 @机器人 提问的链路里。
           </div>
 
           <div class="settings-row">
@@ -159,25 +217,8 @@ onMounted(load)
           </div>
 
           <div class="settings-row">
-            <label>对外访问地址</label>
-            <div class="settings-input"><input v-model="form.publicUrl" placeholder="http://your-host:8765" /></div>
-            <span></span>
-          </div>
-
-          <div class="settings-row">
             <label>模型</label>
             <div class="settings-input"><input v-model="form.model" placeholder="deepseek-chat" /></div>
-            <span></span>
-          </div>
-
-          <div class="settings-row">
-            <label>需要人工时</label>
-            <div class="settings-input">
-              <select v-model="form.notify">
-                <option :value="true">推送给项目组</option>
-                <option :value="false">不推送</option>
-              </select>
-            </div>
             <span></span>
           </div>
 
@@ -186,19 +227,10 @@ onMounted(load)
             <div class="settings-input"><input v-model.number="form.timeoutSeconds" type="number" min="3" max="120" /></div>
             <span class="rt-ok">秒</span>
           </div>
-
-          <div class="settings-row">
-            <label>回调密钥</label>
-            <div class="settings-input"><input :value="settings?.callbackText || ''" disabled /></div>
-            <span :class="settings?.callbackConfigured ? 'rt-ok' : 'rt-warn'">
-              {{ settings?.callbackConfigured ? '已配置' : '未配置' }}
-            </span>
-          </div>
         </div>
 
         <div class="form-actions">
           <button type="button" class="primary-btn" :disabled="busy || loading" @click="save">保存设置</button>
-          <button type="button" class="ghost-btn" :disabled="busy || loading" @click="doTestWebhook">测试 webhook</button>
           <button type="button" class="ghost-btn" :disabled="busy || loading" @click="doRebuild">重建索引</button>
           <span class="form-note">{{ message }}</span>
         </div>
@@ -267,6 +299,23 @@ onMounted(load)
 .settings-fields {
   overflow-y: auto;
   padding-right: 3px;
+}
+
+.aibot-head {
+  padding: 2px 0 6px;
+  color: rgba(var(--aqua-rgb), 0.72);
+  font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
+  letter-spacing: 0.03em;
+}
+
+.aibot-help {
+  margin: 1px 0 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(var(--warm-rgb), 0.05);
+  color: rgba(var(--ink-rgb), 0.42);
+  font-size: max(calc(7.5px * var(--fs, 1)), var(--fs-floor, 7.5px));
+  line-height: 1.55;
 }
 
 .settings-input input,
