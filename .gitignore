@@ -46,6 +46,8 @@ backend-python/**/*.py[cod]
 backend-python/**/.pytest_cache/
 backend-python/**/.mypy_cache/
 docker/mysql-data/
+# Local database dumps may contain secrets and business data. Never commit them.
+/rag-monitor-backup*.sql
 
 # -----------------------------------------------------------------------------
 # Build outputs, dependencies and test artefacts

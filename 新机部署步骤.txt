@@ -1,0 +1,226 @@
+﻿rag-monitor-system 新机部署步骤（全新数据库）
+======================================================================
+
+固定项目目录：D:\rag-monitor-system
+所有命令都在 PowerShell 中执行，按顺序操作，不要改项目路径。
+新机不需要旧数据库数据。
+
+准备：当前电脑已把 compose.yaml 和本文件提交并推送到代码库。
+
+
+一、先检查新机已有环境
+----------------------------------------------------------------------
+
+逐条执行，先看新机是否已经安装，已有且版本满足的不用重装。
+
+  [Environment]::Is64BitOperatingSystem
+  git --version
+  docker version
+  docker compose version
+  docker info
+  node -v
+  npm -v
+  java -version
+  mvn -version
+  py -3.12 --version
+  py -3.12 -c "import struct; print(struct.calcsize('P') * 8, 'bit')"
+
+要求：
+  Windows 64 位。
+  Git 可用。
+  Node.js 22.x，至少 22.12；npm 随 Node.js 安装。
+  JDK 21 x64；mvn -version 中显示的 Java 版本为 21。
+  Maven 3.9+。
+  Python 3.12 x64，最后一条输出 64 bit。
+  Docker Engine 可连接，Docker Compose v2 可用。
+
+命令找不到或版本不满足时，再做第二步对应安装。安装后重新打开
+PowerShell，并重新执行上面的检查命令。
+
+
+二、安装缺少的环境
+----------------------------------------------------------------------
+
+1. Docker Desktop 和 WSL2
+
+以管理员身份打开 PowerShell：
+
+  wsl --install
+
+按提示重启电脑。已经安装过 WSL2 时执行：
+
+  wsl --update
+
+重新打开 PowerShell，安装 Docker Desktop：
+
+  winget install -e --id Docker.DockerDesktop
+
+安装后打开 Docker Desktop，等待界面显示 Engine running。然后验证：
+
+  docker version
+  docker compose version
+  docker info
+
+2. Node.js、JDK、Python、Git
+
+只安装第一步检查中缺少的工具：
+
+  winget install -e --id OpenJS.NodeJS --version 22.24.0
+  winget install -e --id EclipseAdoptium.Temurin.21.JDK
+  winget install -e --id Python.Python.3.12 --version 3.12.10
+  winget install -e --id Git.Git
+
+固定版本在 winget 找不到时，安装满足第一步版本要求的版本即可。
+
+3. Maven（第一步中已有 Maven 3.9+ 则跳过）
+
+  $mavenVersion = '3.9.16'
+  $tools = Join-Path $env:USERPROFILE 'tools'
+  $mavenHome = Join-Path $tools "apache-maven-$mavenVersion"
+  $zip = Join-Path $env:TEMP "apache-maven-$mavenVersion-bin.zip"
+  New-Item -ItemType Directory -Force -Path $tools | Out-Null
+  Invoke-WebRequest "https://archive.apache.org/dist/maven/maven-3/$mavenVersion/binaries/apache-maven-$mavenVersion-bin.zip" -OutFile $zip
+  Expand-Archive -LiteralPath $zip -DestinationPath $tools -Force
+  [Environment]::SetEnvironmentVariable('MAVEN_HOME', $mavenHome, 'User')
+  $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+  [Environment]::SetEnvironmentVariable('Path', "$userPath;$mavenHome\bin", 'User')
+  $env:Path += ";$mavenHome\bin"
+
+安装完成后重新打开 PowerShell，重新执行第一步检查，全部满足再继续。
+
+
+三、把代码放到固定目录并放入 .env、tools
+----------------------------------------------------------------------
+
+第一次部署是克隆代码。先进入 D:\：
+
+  Set-Location 'D:\'
+  git clone https://github.com/zml-abc/rag-monitor-system.git 'D:\rag-monitor-system'
+  Set-Location 'D:\rag-monitor-system'
+
+路径 D:\rag-monitor-system 可以事先新建为空文件夹；但不要先放入 .env 或
+tools，否则目录非空，git clone 会失败。代码克隆成功后再放入它们。
+
+以后更新代码时，进入项目目录后执行：
+
+  Set-Location 'D:\rag-monitor-system'
+  git pull
+
+把当前电脑的 .env 和 tools 放到 D:\rag-monitor-system，最终必须是：
+
+  D:\rag-monitor-system\.env
+  D:\rag-monitor-system\tools\sdk_win_v2.0\financeWinSdk\java_sdk\WeWorkFinanceSdk\WeWorkFinanceSdk.dll
+  D:\rag-monitor-system\compose.yaml
+
+打开 .env 检查：
+
+  notepad 'D:\rag-monitor-system\.env'
+
+必须包含并填好：
+
+  DB_URL=jdbc:mysql://127.0.0.1:3307/rag_monitor?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+  DB_USERNAME=rag
+  DB_PASSWORD=<已经设置好的密码，不能是 change-me>
+  MYSQL_ROOT_PASSWORD=<已经设置好的另一个强密码，不能是 change-me>
+  MYSQL_PORT=3307
+
+当前电脑的 .env 已包含以上配置，直接用即可。MYSQL_PORT 如果改，
+DB_URL 中的 3307 也要一起改。保存后继续。
+
+
+四、首次安装项目依赖
+----------------------------------------------------------------------
+
+Set-Location 'D:\rag-monitor-system\frontend'
+npm ci
+
+Set-Location 'D:\rag-monitor-system\backend-python'
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+Set-Location 'D:\rag-monitor-system\backend'
+mvn -q -DskipTests package
+
+Set-Location 'D:\rag-monitor-system'
+
+
+五、下载镜像并首次创建 MySQL 容器
+----------------------------------------------------------------------
+
+Set-Location 'D:\rag-monitor-system'
+docker info
+docker compose config --quiet
+docker compose pull mysql
+docker compose up -d
+docker compose ps
+
+等 docker compose ps 显示 rag-monitor-mysql 为 Up ... (healthy)。
+查看日志：
+
+  docker compose logs --tail 100 mysql
+
+验证数据库已自动创建并可使用：
+
+  docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" -D rag_monitor -e "SELECT DATABASE(), CURRENT_USER(), @@port; SHOW CREATE DATABASE rag_monitor;"'
+
+不需要手写 CREATE DATABASE 或 CREATE USER。此时业务表尚未创建是正常的，
+启动 Spring Boot 后会自动建表。
+
+
+六、启动前关闭旧存档回拉风险，再启动应用
+----------------------------------------------------------------------
+
+新机是空库。若沿用旧 .env 且 WECOM_ARCHIVE_ENABLED=true，后端会从 seq=0
+开始，可能重新拉取历史消息。首次验收前把这一项设为 false：
+
+  notepad 'D:\rag-monitor-system\.env'
+  # 修改为 WECOM_ARCHIVE_ENABLED=false 并保存
+
+其他配置不变。以后确实需要启用会话存档时，再按实际需要修改；同一机器人
+不要同时在旧机和新机启动后端。
+
+启动三个应用：
+
+  Set-Location 'D:\rag-monitor-system'
+  .\start-all.bat
+
+等待启动完成后，在另一个 PowerShell 窗口验证：
+
+  Invoke-RestMethod 'http://127.0.0.1:8000/api/health'
+  Invoke-RestMethod 'http://127.0.0.1:8080/api/health'
+  (Invoke-WebRequest 'http://127.0.0.1:5175/' -UseBasicParsing).StatusCode
+
+最后一项应返回 200。浏览器打开：
+
+  http://127.0.0.1:5175/
+
+确认 Spring Boot 已经建表：
+
+  Set-Location 'D:\rag-monitor-system'
+  docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" -D rag_monitor -e "SHOW TABLES;"'
+
+
+七、日常启动
+----------------------------------------------------------------------
+
+首次按第五、六步创建好容器和启动过应用后，以后直接运行：
+
+  Set-Location 'D:\rag-monitor-system'
+  .\start-all.bat
+
+start-all.bat 只启动已有容器，不会首次创建容器。遇到找不到容器的提示时执行：
+
+  Set-Location 'D:\rag-monitor-system'
+  docker compose up -d
+  docker compose ps
+
+需要管理 MySQL 容器：
+
+  docker compose ps
+  docker compose stop
+  docker compose start
+  docker compose down
+  docker compose up -d
+
+不要执行 docker compose down -v，它会清空数据库数据卷。
