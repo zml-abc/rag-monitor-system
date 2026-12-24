@@ -2,7 +2,7 @@
 """DOCX / TXT 文档格式回归测试。
 
 用法（在 backend-python 目录下）：
-    ..\\.runtime\\python\\python.exe -m unittest tests.test_document_formats -v
+    ..\\.venv\\Scripts\\python.exe -m unittest tests.test_document_formats -v
 """
 import os
 import sys

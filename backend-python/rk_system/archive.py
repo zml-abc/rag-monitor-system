@@ -137,7 +137,7 @@ def _extract_zip(path, dest):
 
 
 def _extract_rar(path, dest):
-    tar = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "tar.exe")
+    tar = os.path.join(os.environ.get("SystemRoot", ""), "System32", "tar.exe")
     exe = tar if os.path.exists(tar) else shutil.which("tar")
     if not exe:
         raise RuntimeError("当前系统缺少 tar.exe，无法解压 .rar；请改用 .zip 或解压后上传")

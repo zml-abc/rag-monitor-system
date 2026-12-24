@@ -9,11 +9,17 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+
+set "DOCKER_DESKTOP="
+if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" set "DOCKER_DESKTOP=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+if not defined DOCKER_DESKTOP if exist "%LOCALAPPDATA%\Docker\Docker Desktop.exe" set "DOCKER_DESKTOP=%LOCALAPPDATA%\Docker\Docker Desktop.exe"
+if not defined DOCKER_DESKTOP for /f "delims=" %%I in ('where docker 2^>nul') do if not defined DOCKER_DESKTOP if exist "%%~dpI..\..\Docker Desktop.exe" set "DOCKER_DESKTOP=%%~dpI..\..\Docker Desktop.exe"
+
 docker info >nul 2>&1
 if errorlevel 1 (
   echo [0/4] starting Docker Desktop...
-  if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" (
-    start "" "%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+  if defined DOCKER_DESKTOP (
+    start "" "%DOCKER_DESKTOP%"
   ) else (
     echo Docker Desktop is not running. Start Docker manually and run this script again.
     pause
@@ -32,7 +38,7 @@ if errorlevel 1 (
 echo [1/4] starting MySQL container...
 docker start rag-monitor-mysql >nul 2>&1
 if errorlevel 1 (
-  echo MySQL container "rag-monitor-mysql" was not found. Create it first, see README.md.
+  echo MySQL container "rag-monitor-mysql" was not found. Create it first, see 环境安装说明.md.
   pause
   exit /b 1
 )
