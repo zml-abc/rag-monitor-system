@@ -106,6 +106,10 @@ app:
       file-dir: ${WECOM_ARCHIVE_FILE_DIR:backend/runtime/archive-files}
       # 解析缺项后，是否通过现有智能机器人长连接主动推送群提示。
       notify-enabled: ${WECOM_ARCHIVE_NOTIFY_ENABLED:false}
+      # 群提示保护：消息时间超过该分钟数的历史文件只解析、不群提醒（0=关闭）。
+      notify-max-age-minutes: ${WECOM_ARCHIVE_NOTIFY_MAX_AGE_MINUTES:10}
+      # 同群相同 MD5 的文件在该分钟数内已提醒过，则不再重复群提醒（0=关闭）。
+      notify-dedup-minutes: ${WECOM_ARCHIVE_NOTIFY_DEDUP_MINUTES:30}
 
 logging:
   level:

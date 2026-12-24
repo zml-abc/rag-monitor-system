@@ -41,6 +41,10 @@ public class SchemaMigrator {
         ensureColumn("ask_log", "asker", "VARCHAR(128) NOT NULL DEFAULT ''");
         ensureColumn("ask_log", "conversation", "VARCHAR(255) NOT NULL DEFAULT ''");
         backfillAskLogContacts();
+        // 群文件提示保护：记录企微消息原始时间，并保留运营人员“手动发送群提示”的覆盖能力。
+        ensureColumn("wecom_archive_file_task", "message_time", "DATETIME(3) NULL");
+        ensureColumn("wecom_archive_file_task", "notify_force", "TINYINT NOT NULL DEFAULT 0");
+        backfillArchiveMessageTime();
     }
 
     /**
@@ -84,5 +88,16 @@ public class SchemaMigrator {
         if (existing != null && existing > 0) return;
         jdbc.execute("ALTER TABLE `" + table + "` ADD COLUMN `" + column + "` " + definition);
         log.info("[schema] added column {}.{}", table, column);
+    }
+
+    /** 老的群文件任务没有 message_time：先从会话存档取原始 msg_time，取不到再用任务创建时间兜底。 */
+    private void backfillArchiveMessageTime() {
+        try {
+            jdbc.update("UPDATE wecom_archive_file_task t JOIN wecom_archive_message m ON m.msg_id = t.msg_id "
+                    + "SET t.message_time = m.msg_time WHERE t.message_time IS NULL AND m.msg_time IS NOT NULL");
+            jdbc.update("UPDATE wecom_archive_file_task SET message_time = created_at WHERE message_time IS NULL");
+        } catch (Exception e) {
+            log.warn("[schema] backfill wecom_archive_file_task.message_time failed: {}", e.getMessage());
+        }
     }
 }

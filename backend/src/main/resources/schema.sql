@@ -206,12 +206,17 @@ CREATE TABLE IF NOT EXISTS wecom_archive_file_task (
     notify_status VARCHAR(32) NOT NULL DEFAULT 'pending',
     notify_error VARCHAR(1000) NOT NULL DEFAULT '',
     notify_text TEXT NULL,
+    -- 手动点“发送群提示”时为 1，允许绕过历史/重复保护；自动流程为 0。
+    notify_force TINYINT NOT NULL DEFAULT 0,
+    -- 企微消息原始时间（非任务发现时间），用于历史消息/重复提醒保护。
+    message_time DATETIME(3) NULL,
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     UNIQUE KEY uk_archive_file_msg (msg_id),
     KEY idx_archive_file_status (parse_status),
     KEY idx_archive_file_notify (notify_status),
-    KEY idx_archive_file_room (room_id)
+    KEY idx_archive_file_room (room_id),
+    KEY idx_archive_file_dup (room_id, md5, notify_status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 自动表单生成异常：记录失败原因，供工作台「生成异常」列人工处理。

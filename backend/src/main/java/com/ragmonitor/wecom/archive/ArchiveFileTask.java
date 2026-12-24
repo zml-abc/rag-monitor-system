@@ -29,6 +29,8 @@ public record ArchiveFileTask(
         String notifyStatus,
         String notifyError,
         String notifyText,
+        boolean notifyForce,
+        LocalDateTime messageTime,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {

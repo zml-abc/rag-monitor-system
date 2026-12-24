@@ -81,10 +81,12 @@ public class WeComArchiveFileService {
             log.info("[wecom-archive-file] 群文件自动解析未启用");
             return;
         }
-        log.info("[wecom-archive-file] 群文件自动解析已启用 目标群={} 表单后端={} 文件目录={} 缺项提示={}",
+        log.info("[wecom-archive-file] 群文件自动解析已启用 目标群={} 表单后端={} 文件目录={} 缺项提示={} "
+                        + "历史阈值={}分钟 重复判重={}分钟",
                 settings.targetGroupNames().isEmpty() ? "未配置" : settings.targetGroupNames(),
                 settings.formApiBaseUrl(), settings.fileDirPath(),
-                settings.notifyEnabled() ? "开" : "关");
+                settings.notifyEnabled() ? "开" : "关",
+                settings.notifyMaxAgeMinutes(), settings.notifyDedupMinutes());
     }
 
     @Scheduled(fixedDelayString = "${app.wecom.archive.file-poll-interval-ms:3000}",
@@ -143,25 +145,26 @@ public class WeComArchiveFileService {
                 if (directory.isUnsupportedGroup(m.roomId())) {
                     fileRepository.insert(m.msgId(), m.roomId(), "", m.senderId(), "",
                             fileName, fileExt, fileSize, md5, sdkFileId,
-                            "ignored", "skipped", "非内部群，groupchat/get 不支持解析群名", now);
+                            "ignored", "skipped", "非内部群，groupchat/get 不支持解析群名", m.msgTime(), now);
                 }
                 continue;
             }
             if (!settings.targetGroupNames().contains(groupName)) {
                 fileRepository.insert(m.msgId(), m.roomId(), groupName, m.senderId(), "",
                         fileName, fileExt, fileSize, md5, sdkFileId,
-                        "ignored", "skipped", "群不在目标群名列表", now);
+                        "ignored", "skipped", "群不在目标群名列表", m.msgTime(), now);
                 continue;
             }
             if (sdkFileId.isBlank()) {
                 fileRepository.insert(m.msgId(), m.roomId(), groupName, m.senderId(), "",
                         fileName, fileExt, fileSize, md5, "",
-                        "ignored", "skipped", "文件消息缺少 sdkfileid", now);
+                        "ignored", "skipped", "文件消息缺少 sdkfileid", m.msgTime(), now);
                 continue;
             }
             String senderName = directory.displayUserName(m.senderId());
             int inserted = fileRepository.insert(m.msgId(), m.roomId(), groupName, m.senderId(), senderName,
-                    fileName, fileExt, fileSize, md5, sdkFileId, "pending", "pending", "", now);
+                    fileName, fileExt, fileSize, md5, sdkFileId, "pending", "pending", "",
+                    m.msgTime(), now);
             if (inserted > 0) {
                 log.info("[wecom-archive-file] 发现群文件 msgId={} 群={} 发送人={} 文件={} 大小={}",
                         m.msgId(), groupName, senderName, fileName, fileSize);
@@ -828,7 +831,18 @@ public class WeComArchiveFileService {
 
     private void notifyReady() {
         if (!settings.notifyEnabled()) return;
+        LocalDateTime now = LocalDateTime.now();
         for (ArchiveFileTask task : fileRepository.findNotifyReady(5)) {
+            // 只拦截自动提醒；运营人员手动点「发送群提示」时 resetNotify 会置 notify_force=1，直接放行。
+            String skipReason = ArchiveNotifyPolicy.autoSkipReason(task, now,
+                    settings.notifyMaxAgeMinutes(), settings.notifyDedupMinutes(),
+                    since -> fileRepository.findRecentSentDuplicate(task.id(), task.roomId(), task.md5(), since));
+            if (skipReason != null) {
+                fileRepository.markNotify(task.id(), "skipped", skipReason, "", now);
+                log.info("[wecom-archive-file] 跳过群提示 taskId={} 文件={} 原因={}",
+                        task.id(), task.fileName(), skipReason);
+                continue;
+            }
             String text = buildNotifyText(task);
             if (text.isBlank()) {
                 fileRepository.markNotify(task.id(), "skipped", "", "", LocalDateTime.now());
@@ -857,7 +871,17 @@ public class WeComArchiveFileService {
     /** 解析后没有识别到物品时，也在群里给出原因，避免用户觉得机器人没有回应。 */
     private void notifyParseErrors() {
         if (!settings.notifyEnabled()) return;
+        LocalDateTime now = LocalDateTime.now();
         for (ArchiveFileTask task : fileRepository.findParseErrorNotifyReady(5)) {
+            String skipReason = ArchiveNotifyPolicy.autoSkipReason(task, now,
+                    settings.notifyMaxAgeMinutes(), settings.notifyDedupMinutes(),
+                    since -> fileRepository.findRecentSentDuplicate(task.id(), task.roomId(), task.md5(), since));
+            if (skipReason != null) {
+                fileRepository.markNotify(task.id(), "skipped", skipReason, "", now);
+                log.info("[wecom-archive-file] 跳过解析失败群提示 taskId={} 文件={} 原因={}",
+                        task.id(), task.fileName(), skipReason);
+                continue;
+            }
             String text = buildParseErrorNotifyText(task);
             try {
                 Integer code = gateway.sendProactiveMarkdown(task.roomId(), text).get(12, TimeUnit.SECONDS);

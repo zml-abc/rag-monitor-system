@@ -40,6 +40,8 @@ public class WeComArchiveSettings {
     private final String fileDir;
     private final boolean fileParseEnabled;
     private final boolean notifyEnabled;
+    private final int notifyMaxAgeMinutes;
+    private final int notifyDedupMinutes;
 
     public WeComArchiveSettings(
             @Value("${app.wecom.archive.enabled:false}") boolean enabled,
@@ -62,7 +64,9 @@ public class WeComArchiveSettings {
             @Value("${app.wecom.archive.form-api-base-url:http://127.0.0.1:8000}") String formApiBaseUrl,
             @Value("${app.wecom.archive.file-dir:backend/runtime/archive-files}") String fileDir,
             @Value("${app.wecom.archive.file-parse-enabled:false}") boolean fileParseEnabled,
-            @Value("${app.wecom.archive.notify-enabled:false}") boolean notifyEnabled
+            @Value("${app.wecom.archive.notify-enabled:false}") boolean notifyEnabled,
+            @Value("${app.wecom.archive.notify-max-age-minutes:10}") int notifyMaxAgeMinutes,
+            @Value("${app.wecom.archive.notify-dedup-minutes:30}") int notifyDedupMinutes
     ) {
         this.enabled = enabled;
         this.corpId = clean(corpId);
@@ -87,6 +91,8 @@ public class WeComArchiveSettings {
         this.fileDir = resolveProjectPath(clean(fileDir).isEmpty() ? "backend/runtime/archive-files" : clean(fileDir));
         this.fileParseEnabled = fileParseEnabled;
         this.notifyEnabled = notifyEnabled;
+        this.notifyMaxAgeMinutes = Math.max(0, notifyMaxAgeMinutes);
+        this.notifyDedupMinutes = Math.max(0, notifyDedupMinutes);
     }
 
     private static String clean(String value) {
@@ -220,6 +226,16 @@ public class WeComArchiveSettings {
 
     public boolean notifyEnabled() {
         return notifyEnabled;
+    }
+
+    /** 群提示保护：原文消息时间超过该分钟数只解析不提醒；0 表示不按时间过滤。 */
+    public int notifyMaxAgeMinutes() {
+        return notifyMaxAgeMinutes;
+    }
+
+    /** 群提示保护：同群同 MD5 文件的重复提醒判重窗口；0 表示不做重复提醒过滤。 */
+    public int notifyDedupMinutes() {
+        return notifyDedupMinutes;
     }
 
     public boolean proxyConfigured() {

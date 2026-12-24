@@ -16,11 +16,13 @@ public class WeComArchiveFileRepository {
     private static final String COLUMNS = "id, msg_id, room_id, group_name, sender_id, sender_name, "
             + "file_name, file_ext, file_size, md5, sdk_file_id, local_path, form_task_id, parse_job_id, "
             + "parse_status, parse_percent, parse_stage, item_count, missing_json, missing_text, result_json, "
-            + "parse_error, notify_status, notify_error, notify_text, created_at, updated_at";
+            + "parse_error, notify_status, notify_error, notify_text, notify_force, message_time, "
+            + "created_at, updated_at";
 
     private static final RowMapper<ArchiveFileTask> ROW = (rs, rowNum) -> {
         Timestamp created = rs.getTimestamp("created_at");
         Timestamp updated = rs.getTimestamp("updated_at");
+        Timestamp messageTime = rs.getTimestamp("message_time");
         return new ArchiveFileTask(
                 rs.getLong("id"),
                 rs.getString("msg_id"),
@@ -47,6 +49,8 @@ public class WeComArchiveFileRepository {
                 rs.getString("notify_status"),
                 rs.getString("notify_error"),
                 rs.getString("notify_text"),
+                rs.getBoolean("notify_force"),
+                messageTime == null ? null : messageTime.toLocalDateTime(),
                 created == null ? null : created.toLocalDateTime(),
                 updated == null ? null : updated.toLocalDateTime()
         );
@@ -61,15 +65,17 @@ public class WeComArchiveFileRepository {
     /** 幂等插入：同一个 msg_id 只建一个任务。 */
     public int insert(String msgId, String roomId, String groupName, String senderId, String senderName,
                       String fileName, String fileExt, long fileSize, String md5, String sdkFileId,
-                      String parseStatus, String notifyStatus, String parseError, LocalDateTime now) {
+                      String parseStatus, String notifyStatus, String parseError, LocalDateTime messageTime,
+                      LocalDateTime now) {
         Timestamp ts = Timestamp.valueOf(now);
+        Timestamp msgTs = messageTime == null ? null : Timestamp.valueOf(messageTime);
         return jdbc.update("INSERT IGNORE INTO wecom_archive_file_task "
                         + "(msg_id, room_id, group_name, sender_id, sender_name, file_name, file_ext, file_size, md5, "
-                        + "sdk_file_id, parse_status, notify_status, parse_error, created_at, updated_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        + "sdk_file_id, parse_status, notify_status, parse_error, message_time, created_at, updated_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 msgId, roomId, groupName, senderId, senderName, fileName, fileExt, fileSize, md5,
                 sdkFileId == null ? "" : sdkFileId, parseStatus, notifyStatus,
-                parseError == null ? "" : truncate(parseError, 900), ts, ts);
+                parseError == null ? "" : truncate(parseError, 900), msgTs, ts, ts);
     }
 
     public ArchiveFileTask findById(long id) {
@@ -115,6 +121,20 @@ public class WeComArchiveFileRepository {
                 + "ORDER BY id ASC LIMIT ?", ROW, safe);
     }
 
+    /**
+     * 同群、同 MD5 的已成功提醒任务（用于“相同文件不重复群提醒”）。
+     * 只看真正发送成功的记录，发送失败不会挡住后续上传的提示。
+     */
+    public Long findRecentSentDuplicate(long selfId, String roomId, String md5, LocalDateTime since) {
+        if (roomId == null || roomId.isBlank() || md5 == null || md5.isBlank() || since == null) return null;
+        List<Long> ids = jdbc.query("SELECT id FROM wecom_archive_file_task "
+                        + "WHERE id <> ? AND room_id = ? AND md5 = ? AND parse_status = 'parsed' "
+                        + "AND notify_status = 'sent' AND COALESCE(message_time, created_at) >= ? "
+                        + "ORDER BY COALESCE(message_time, created_at) DESC, id DESC LIMIT 1",
+                (rs, rowNum) -> rs.getLong("id"), selfId, roomId, md5, Timestamp.valueOf(since));
+        return ids.isEmpty() ? null : ids.get(0);
+    }
+
     /** 解析完成但未识别到物品的任务：需要在群里回复解析失败提示。 */
     public List<ArchiveFileTask> findParseErrorNotifyReady(int limit) {
         int safe = Math.max(1, Math.min(50, limit));
@@ -154,7 +174,7 @@ public class WeComArchiveFileRepository {
         jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'parsed', parse_percent = 100, "
                         + "parse_stage = '解析完成', form_task_id = ?, item_count = ?, missing_json = ?, "
                         + "missing_text = ?, result_json = ?, parse_error = '', notify_status = ?, "
-                        + "notify_error = '', updated_at = ? WHERE id = ?",
+                        + "notify_error = '', notify_force = 0, updated_at = ? WHERE id = ?",
                 formTaskId == null ? "" : formTaskId, itemCount, missingJson, missingText, resultJson,
                 notifyStatus, Timestamp.valueOf(now), id);
     }
@@ -172,6 +192,7 @@ public class WeComArchiveFileRepository {
 
     public void markNotify(long id, String status, String error, String text, LocalDateTime now) {
         jdbc.update("UPDATE wecom_archive_file_task SET notify_status = ?, notify_error = ?, notify_text = ?, "
+                        + "notify_force = 0, "
                         + "updated_at = ? WHERE id = ?",
                 status, truncate(error, 900), text, Timestamp.valueOf(now), id);
     }
@@ -179,13 +200,16 @@ public class WeComArchiveFileRepository {
     public int resetRetry(long id, LocalDateTime now) {
         return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'pending', parse_error = '', "
                         + "parse_percent = 0, parse_stage = '', notify_status = 'pending', notify_error = '', "
+                        + "notify_force = 0, "
                         + "updated_at = ? WHERE id = ? AND (parse_status IN ('error', 'ignored') "
                         + "OR (parse_status = 'parsed' AND item_count <= 0))",
                 Timestamp.valueOf(now), id);
     }
 
+    /** 运营手动重发提示：置 notify_force=1 绕过历史/重复保护，仅自动流程受限。 */
     public int resetNotify(long id, LocalDateTime now) {
         return jdbc.update("UPDATE wecom_archive_file_task SET notify_status = 'pending', notify_error = '', "
+                        + "notify_force = 1, "
                         + "updated_at = ? WHERE id = ? AND parse_status = 'parsed'",
                 Timestamp.valueOf(now), id);
     }

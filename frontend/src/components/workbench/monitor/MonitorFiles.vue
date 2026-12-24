@@ -32,7 +32,7 @@ const NOTIFY_LABEL: Record<string, string> = {
   pending: '待提示',
   sent: '已群内提示',
   error: '提示失败',
-  skipped: '无需提示',
+  skipped: '已跳过提示',
 }
 
 const hasFiles = computed(() => files.value.length > 0)
@@ -193,6 +193,9 @@ onBeforeUnmount(() => {
           <div v-if="task.parseError" class="file-failure">解析失败：{{ task.parseError }}</div>
           <div v-if="task.notifyStatus === 'error' && task.notifyError" class="file-failure">
             群提示失败：{{ task.notifyError }}
+          </div>
+          <div v-if="task.notifyStatus === 'skipped' && task.notifyError" class="file-failure">
+            已跳过群提示：{{ task.notifyError }}
           </div>
 
           <div class="file-card-foot">
