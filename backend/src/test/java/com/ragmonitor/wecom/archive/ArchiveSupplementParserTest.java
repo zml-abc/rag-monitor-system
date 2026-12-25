@@ -80,6 +80,45 @@ class ArchiveSupplementParserTest {
     }
 
     @Test
+    void splitsFileSectionGluedToPreviousFieldValue() {
+        ArchiveSupplementParser.MultiResult result = ArchiveSupplementParser.parseMultiFile(
+                "文件1取得/验收日期=2026.1.9，管理部门=1，管理人=2，项目代码=3，存放地点=4文件2取得/验收日期=2026.1.9，管理部门=s，管理人=a，项目代码=w，存放地点=d");
+        assertThat(result.fileFields().get(1))
+                .containsEntry("date", "2026-01-09")
+                .containsEntry("dept", "1")
+                .containsEntry("manager", "2")
+                .containsEntry("project_code", "3")
+                .containsEntry("location", "4");
+        assertThat(result.fileFields().get(2))
+                .containsEntry("date", "2026-01-09")
+                .containsEntry("dept", "s")
+                .containsEntry("manager", "a")
+                .containsEntry("project_code", "w")
+                .containsEntry("location", "d");
+        assertThat(result.errors()).isEmpty();
+        assertThat(ArchiveSupplementParser.hasFileSections(
+                "文件1取得/验收日期=2026.1.9，存放地点=4文件2取得/验收日期=2026.1.9")).isTrue();
+    }
+
+    @Test
+    void splitsGluedFileSectionWhenColonIsPresent() {
+        ArchiveSupplementParser.MultiResult result = ArchiveSupplementParser.parseMultiFile(
+                "文件1：存放地点=xxx文件2:取得/验收日期=2026.1.9，项目代码=w");
+        assertThat(result.fileFields().get(1)).containsEntry("location", "xxx");
+        assertThat(result.fileFields().get(2))
+                .containsEntry("date", "2026-01-09")
+                .containsEntry("project_code", "w");
+    }
+
+    @Test
+    void keepsLocationValueThatOnlyLooksLikeAFileMarker() {
+        ArchiveSupplementParser.MultiResult result = ArchiveSupplementParser.parseMultiFile(
+                "文件1：存放地点=教学楼文件2室");
+        assertThat(result.fileFields().get(1)).containsEntry("location", "教学楼文件2室");
+        assertThat(result.fileFields()).doesNotContainKey(2);
+    }
+
+    @Test
     void acceptsSpacedFileNumberAndMultilineFileFields() {
         ArchiveSupplementParser.MultiResult result = ArchiveSupplementParser.parseMultiFile(
                 "文件 1：项目代码=4403\n取得日期=2025年8月19日\n"

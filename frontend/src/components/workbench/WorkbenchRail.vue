@@ -57,10 +57,10 @@ const botStatus = useBotStatusStore()
         :key="item.key"
         type="button"
         class="nav-item"
-        :class="{ active: active === item.key, core: item.pending, 'bot-nav': item.key === 'bot' }"
+        :class="{ active: active === item.key, core: item.pending, 'bot-nav': item.key === 'tasks' }"
         :aria-current="active === item.key ? 'page' : undefined"
         :title="
-          item.key === 'bot'
+          item.key === 'tasks'
             ? `${item.label}：${botStatus.health.title}（${botStatus.health.detail}）`
             : item.pending
               ? `待接入 · ${item.label}`
@@ -71,7 +71,7 @@ const botStatus = useBotStatusStore()
         <WbIcon :name="item.icon" :size="16" />
         <span>{{ item.label }}</span>
         <span
-          v-if="item.key === 'bot'"
+          v-if="item.key === 'tasks'"
           class="bot-badge"
           :class="botStatus.health.tone"
           :aria-label="`机器人状态：${botStatus.health.badge}`"
@@ -235,8 +235,8 @@ const botStatus = useBotStatusStore()
 }
 
 .bot-badge i {
-  width: 5px;
-  height: 5px;
+  width: 7px;
+  height: 7px;
   flex: 0 0 auto;
   border-radius: 50%;
   background: currentColor;
@@ -249,7 +249,8 @@ const botStatus = useBotStatusStore()
 }
 
 .bot-badge.ok i {
-  box-shadow: 0 0 8px rgba(var(--aqua-rgb), 0.55);
+  background: #1f9d6a;
+  box-shadow: 0 0 8px rgba(31, 157, 106, 0.7);
 }
 
 .bot-badge.warn {
@@ -560,9 +561,13 @@ const botStatus = useBotStatusStore()
   }
 
   .nav-item.bot-nav {
-    gap: 6px;
+    gap: 5px;
     padding-left: 8px;
-    padding-right: 8px;
+    padding-right: 7px;
+  }
+
+  .nav-item.bot-nav > span:not(.bot-badge) {
+    letter-spacing: 0;
   }
 
   .bot-badge {

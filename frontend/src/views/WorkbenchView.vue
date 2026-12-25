@@ -3,7 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import WorkbenchRail from '@/components/workbench/WorkbenchRail.vue'
 import WbIcon from '@/components/workbench/WbIcon.vue'
-import BotStatusPanel from '@/components/workbench/BotStatusPanel.vue'
+import BotStatusStrip from '@/components/workbench/BotStatusStrip.vue'
+import BotStatusChip from '@/components/workbench/BotStatusChip.vue'
 import FormModule from '@/components/workbench/form/FormModule.vue'
 import MonitorModule from '@/components/workbench/monitor/MonitorModule.vue'
 import type { FontSize } from '@/components/workbench/types'
@@ -53,7 +54,6 @@ interface RippleWave {
   width: number
 }
 
-const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 const route = useRoute()
 const router = useRouter()
 const initialMenu = typeof route.query.menu === 'string' ? route.query.menu : ''
@@ -69,7 +69,7 @@ const TARGETS = [
 type QuickTarget = (typeof TARGETS)[number]['key']
 
 const now = ref(new Date())
-const active = ref(initialMenu === 'form' || initialMenu === 'monitor' || initialMenu === 'bot' ? initialMenu : 'tasks')
+const active = ref(initialMenu === 'form' || initialMenu === 'monitor' ? initialMenu : 'tasks')
 const initialMonitorTab = typeof route.query.tab === 'string' ? route.query.tab : 'overview'
 const initialFormTab = typeof route.query.tab === 'string' ? route.query.tab : 'workbench'
 const theme = ref<'dark' | 'light'>(initialTheme())
@@ -124,37 +124,28 @@ let rippleLastTime = 0
 let rippleDpr = 1
 
 const pageMeta: Record<string, { title: string; eyebrow: string; sub: string }> = {
-  tasks: { title: '任务管理', eyebrow: 'core · tasks', sub: '今天，写完最重要的事就好。' },
+  tasks: { title: '任务/状态管理', eyebrow: 'core · tasks', sub: '今天，写完最重要的事就好。' },
   form: { title: '自动表单生成', eyebrow: 'core · 01', sub: '上传清单与资料，生成可交付的资产信息卡。' },
   monitor: { title: 'AI 自动回复监测', eyebrow: 'core · 02', sub: '回复监测、问答测试与知识条目将在这里展开。' },
-  bot: { title: '机器人状态', eyebrow: 'core · bot status', sub: '实时查看企业微信智能机器人的在线状态与异常检测。' },
   tools: { title: '快捷工具', eyebrow: 'tools · shortcuts', sub: '新增任务、问答测试、导出知识，都在这里。' },
   recent: { title: '最近使用', eyebrow: 'tools · recent', sub: '最近改动的任务与页面会出现在这里。' },
 }
 
 const pad2 = (value: number): string => String(value).padStart(2, '0')
-const dateLine = computed(
-  () => `${WEEKDAYS[now.value.getDay()]} · ${pad2(now.value.getMonth() + 1)}.${pad2(now.value.getDate())}`,
-)
-const clockText = computed(
-  () => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}`,
-)
 const current = computed(() => pageMeta[active.value] ?? pageMeta.tasks)
+const showBotChip = computed(() => active.value === 'monitor' || active.value === 'form')
+const monitorModelText = computed(() => monitorModuleRef.value?.modelText ?? '模型状态读取中')
+const monitorMatchMeta = computed(() => monitorModuleRef.value?.matchMeta ?? '数据连接中…')
+const formHealthText = computed(() => formModuleRef.value?.healthText ?? '检测后端中…')
+const formHealthClass = computed(() => formModuleRef.value?.healthClass ?? 'muted')
 const searchPlaceholder = computed(() => {
   if (active.value === 'monitor') return '搜索知识或工单'
   if (active.value === 'form') return '搜索任务或资料'
-  if (active.value === 'bot') return '机器人状态自动刷新'
   return '搜索任务或知识'
 })
 
 function backToWelcome(): void {
   void router.push('/')
-}
-
-async function openMonitorMessages(kind: 'received' | 'answered'): Promise<void> {
-  active.value = 'monitor'
-  await nextTick()
-  monitorModuleRef.value?.openMessages(kind)
 }
 
 /* ---------- 日期与时间 ---------- */
@@ -277,17 +268,6 @@ const nextTask = computed(
       return start !== null && start > nowMinutes.value
     }) ?? null,
 )
-const heroSub = computed(() => {
-  if (dayTasks.value.length === 0) return '还没有安排日程。写下一件事，从这里开始。'
-  if (activeTask.value) return `现在正在做：${activeTask.value.title}。`
-  if (nextTask.value) return `下一项：${nextTask.value.title}（${nextTask.value.start}）。`
-  if (doneCount.value === dayTasks.value.length) return `${dayTasks.value.length} 项任务都已完成，今天可以收工了。`
-  return `${dayTasks.value.length} 项任务，${doneCount.value} 项已完成。剩下的按自己的节奏来。`
-})
-const heroPunch = computed(() =>
-  dayTasks.value.length > 0 && doneCount.value === dayTasks.value.length ? '慢一点也没关系。' : '写完最重要的事就好。',
-)
-
 /* ---------- 顶栏搜索 ---------- */
 
 const searchKeyword = computed(() => searchQuery.value.trim().toLowerCase())
@@ -320,10 +300,6 @@ function submitSearch(): void {
   if (active.value === 'monitor') {
     monitorModuleRef.value?.applySearch(keyword)
     flash(`已在知识条目里搜索「${keyword}」`)
-    return
-  }
-  if (active.value === 'bot') {
-    flash('机器人状态每 3 秒自动刷新，无需搜索')
     return
   }
   if (active.value === 'tasks') {
@@ -1132,12 +1108,30 @@ onBeforeUnmount(() => {
         v-model:theme="theme"
       />
 
-      <main class="wb-main">
-        <header class="topbar">
-          <div class="crumb">
-            <span>工作台</span>
-            <i aria-hidden="true">/</i>
-            <strong>{{ current.title }}</strong>
+      <main class="wb-main" :class="{ compact: showBotChip }">
+        <header class="topbar" :class="{ 'has-status': showBotChip }">
+          <div class="topbar-lead">
+            <div class="crumb">
+              <span>工作台</span>
+              <i aria-hidden="true">/</i>
+              <strong>{{ current.title }}</strong>
+            </div>
+            <BotStatusChip v-if="showBotChip" @open="active = 'tasks'" />
+            <div v-if="active === 'monitor'" class="page-status-chips">
+              <span
+                class="page-status"
+                :class="!monitorModuleRef?.modelText || monitorModelText.includes('读取') ? 'muted' : monitorModelText.includes('未启用') ? 'warn' : 'ok'"
+              >
+                <i aria-hidden="true"></i>{{ monitorModelText }}
+              </span>
+              <span class="page-status-meta">{{ monitorMatchMeta }}</span>
+            </div>
+            <div v-else-if="active === 'form'" class="page-status-chips">
+              <span class="page-status" :class="formHealthClass" :title="formModuleRef?.health?.error || ''">
+                <i aria-hidden="true"></i>{{ formHealthText }}
+              </span>
+              <span class="page-status-meta">17 张模板 · 多模板拆分 · 本机保存</span>
+            </div>
           </div>
 
           <div class="top-actions">
@@ -1178,18 +1172,7 @@ onBeforeUnmount(() => {
         </header>
 
         <section v-if="active === 'tasks'" class="wb-page wb-tasks-page">
-          <section class="hero">
-            <div class="hero-row">
-              <div style="min-width: 0">
-                <div class="eyebrow">{{ dateLine }} · {{ clockText }}</div>
-                <h1>今天，<span>{{ heroPunch }}</span></h1>
-                <p>{{ heroSub }}</p>
-              </div>
-              <div class="hero-badge">
-                <span class="chip"><i aria-hidden="true"></i>今天 {{ doneCount }} / {{ dayTasks.length }}</span>
-              </div>
-            </div>
-          </section>
+          <BotStatusStrip />
 
           <section class="quick-add glass">
             <div class="qa-plus"><WbIcon name="plus" :size="14" :weight="1.6" /></div>
@@ -1447,11 +1430,7 @@ onBeforeUnmount(() => {
         </section>
 
         <section v-else-if="active === 'monitor'" class="wb-page wb-monitor-wrap">
-          <MonitorModule ref="monitorModuleRef" :initial-tab="initialMonitorTab" />
-        </section>
-
-        <section v-else-if="active === 'bot'" class="wb-page wb-bot-wrap">
-          <BotStatusPanel @open-messages="openMonitorMessages" />
+          <MonitorModule ref="monitorModuleRef" :initial-tab="initialMonitorTab" @open-form="active = 'form'" />
         </section>
 
         <section v-else-if="active !== 'form'" class="wb-page">
@@ -1600,6 +1579,10 @@ onBeforeUnmount(() => {
   padding: 4px 8px 0 2px;
 }
 
+.wb-main.compact {
+  gap: 12px;
+}
+
 .wb-page {
   flex: 1;
   min-height: 0;
@@ -1609,6 +1592,86 @@ onBeforeUnmount(() => {
 }
 
 /* ---------- topbar controls (liquid glass) ---------- */
+.topbar.has-status {
+  height: auto;
+  min-height: 40px;
+  gap: 12px;
+}
+
+.topbar-lead {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.page-status-chips {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.page-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(var(--ink-rgb), 0.72);
+  font-size: max(calc(12px * var(--fs, 1)), var(--fs-floor, 12px));
+  white-space: nowrap;
+}
+
+.page-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #1f9d6a;
+  box-shadow: 0 0 0 3px rgba(31, 157, 106, 0.14);
+}
+
+.page-status.ok,
+.page-status.ok i {
+  color: #1f9d6a;
+}
+
+.page-status.warn,
+.page-status.warn i {
+  color: #c4891a;
+}
+
+.page-status.warn i {
+  background: #d4a017;
+  box-shadow: 0 0 0 3px rgba(212, 160, 23, 0.14);
+}
+
+.page-status.err,
+.page-status.err i {
+  color: #d14b4b;
+}
+
+.page-status.err i {
+  background: #d14b4b;
+  box-shadow: 0 0 0 3px rgba(209, 75, 75, 0.14);
+}
+
+.page-status.muted,
+.page-status.muted i {
+  color: rgba(var(--ink-rgb), 0.5);
+}
+
+.page-status.muted i {
+  background: rgba(var(--ink-rgb), 0.35);
+  box-shadow: none;
+}
+
+.page-status-meta {
+  color: rgba(var(--ink-rgb), 0.48);
+  font-size: max(calc(12px * var(--fs, 1)), var(--fs-floor, 12px));
+  white-space: nowrap;
+}
+
 .wb-icon-btn {
   width: 34px;
   height: 34px;
@@ -2228,27 +2291,6 @@ onBeforeUnmount(() => {
   gap: 0;
 }
 
-.wb-bot-wrap {
-  gap: 0;
-  overflow-y: auto;
-  padding-right: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(var(--ink-rgb), 0.18) transparent;
-}
-
-.wb-bot-wrap::-webkit-scrollbar {
-  width: 4px;
-}
-
-.wb-bot-wrap::-webkit-scrollbar-thumb {
-  border-radius: 4px;
-  background: rgba(var(--ink-rgb), 0.18);
-}
-
-.wb-bot-wrap::-webkit-scrollbar-track {
-  background: transparent;
-}
-
 /* ---------- empty state ---------- */
 .empty-state {
   display: flex;
@@ -2287,8 +2329,18 @@ onBeforeUnmount(() => {
 
 @media (max-width: 1440px) {
   .wb-stage :deep(.rail) {
-    width: 196px;
-    flex-basis: 196px;
+    width: 236px;
+    flex-basis: 236px;
+  }
+
+  .wb-stage.wb-font-large :deep(.rail) {
+    width: 260px;
+    flex-basis: 260px;
+  }
+
+  .wb-stage.wb-font-xl :deep(.rail) {
+    width: 284px;
+    flex-basis: 284px;
   }
 }
 

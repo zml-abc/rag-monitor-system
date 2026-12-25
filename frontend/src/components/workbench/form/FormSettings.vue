@@ -251,7 +251,7 @@ onMounted(loadAll)
 <template>
   <div class="form-settings">
     <div class="form-settings-col">
-      <section class="panel glass form-card">
+      <section class="panel glass form-card form-template-card">
         <div class="form-card-head">
           <div class="form-step"><WbIcon name="grid" :size="12" /></div>
           <div class="form-card-copy">
@@ -295,7 +295,7 @@ onMounted(loadAll)
         </div>
       </section>
 
-      <section class="panel glass form-card">
+      <section class="panel glass form-card form-template-upload">
         <div class="form-card-head">
           <div class="form-step"><WbIcon name="upload" :size="12" /></div>
           <div class="form-card-copy">

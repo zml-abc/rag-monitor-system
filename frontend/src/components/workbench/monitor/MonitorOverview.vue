@@ -3,8 +3,10 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElNotification } from 'element-plus'
 import { getMonitorSummary } from '@/api/aiReply'
 import type { MonitorSummary, MonitorTab } from '@/api/aiReplyTypes'
+import ExpandText from '../ExpandText.vue'
+import MonitorSettings from './MonitorSettings.vue'
 
-const emit = defineEmits<{ navigate: [tab: MonitorTab] }>()
+const emit = defineEmits<{ navigate: [tab: MonitorTab]; changed: [] }>()
 
 const summary = ref<MonitorSummary | null>(null)
 const messageTab = ref<'answered' | 'pending'>('answered')
@@ -97,38 +99,12 @@ defineExpose({ focusMessages })
 
 <template>
   <div class="mon-panel mon-panel-overview wb-monitor-panel">
-    <div class="mon-metrics hub-metrics">
-      <div class="mon-metric glass accent">
-        <div class="mm-top"><span>待处理</span><span class="mm-dot warm"></span></div>
-        <div class="mm-num">{{ metrics.pending }}</div>
-        <div class="mm-sub">需要人工回复</div>
-      </div>
-      <div class="mon-metric glass">
-        <div class="mm-top"><span>已回答</span><span class="mm-dot aqua"></span></div>
-        <div class="mm-num">{{ metrics.answered }}</div>
-        <div class="mm-sub">近 24 小时</div>
-      </div>
-      <div class="mon-metric glass">
-        <div class="mm-top"><span>近 30 天命中率</span><span class="mm-dot aqua"></span></div>
-        <div class="mm-num">{{ metrics.rate }}<span class="mm-unit">%</span></div>
-        <div class="mm-sub">共 {{ metrics.total }} 次提问</div>
-      </div>
-      <div class="mon-metric glass">
-        <div class="mm-top"><span>模型异常</span><span class="mm-dot"></span></div>
-        <div class="mm-num">{{ metrics.errors }}</div>
-        <div class="mm-sub">运行正常 · 平均 {{ metrics.latency }}s</div>
-      </div>
-    </div>
-
     <div v-if="error" class="mon-error" role="alert">{{ error }}</div>
 
     <div class="hub-grid">
       <section ref="messagePanel" class="panel glass message-panel" :class="{ 'is-focus-target': messagePulse }">
-        <div class="panel-head">
-          <div>
-            <div class="panel-title">消息监控</div>
-            <div class="panel-sub">message monitoring</div>
-          </div>
+        <div class="panel-head message-head">
+          <div class="message-head-title">消息监控</div>
           <button type="button" class="link bare-link" @click="emit('navigate', 'reply')">
             查看待处理 {{ metrics.pending }} →
           </button>
@@ -154,16 +130,25 @@ defineExpose({ focusMessages })
           <span class="seg-note">近 24 小时 · 自动回复 {{ autoReplyRate }}%</span>
         </div>
 
+        <div v-if="metrics.pending" class="pending-teaser">
+          <span class="pt-count">{{ metrics.pending }}</span>
+          <div class="pt-copy">
+            <div class="pt-title">待处理 · 最近 3 条</div>
+            <ExpandText class="pt-desc" :text="pendingTeaser" />
+          </div>
+          <button type="button" class="pt-link" @click="emit('navigate', 'reply')">去处理 →</button>
+        </div>
+
         <div v-if="messageTab === 'answered'" class="answered-list">
           <div v-for="row in answeredRows" :key="row.id" class="answered-row">
             <div class="aq-main">
-              <div class="aq-title">{{ row.question }}</div>
+              <ExpandText class="aq-title" :text="row.question" />
               <div v-if="row.conversationName || row.askerName" class="aq-meta">
                 <span v-if="row.conversationName" class="aq-group">{{ row.conversationName }}</span>
                 <span v-if="row.conversationName && row.askerName" class="aq-meta-sep">·</span>
                 <span v-if="row.askerName" class="aq-asker">{{ row.askerName }}</span>
               </div>
-              <div class="aq-answer">{{ row.answer }}</div>
+              <ExpandText class="aq-answer" :text="row.answer" />
             </div>
             <div class="a-side">
               <div class="a-time">{{ row.time }}</div>
@@ -173,7 +158,7 @@ defineExpose({ focusMessages })
           </div>
           <div v-if="loading" class="empty-state">正在读取消息…</div>
           <div v-else-if="!answeredRows.length" class="empty-state">
-            还没有已回答记录。可以到「问答测试」里试一条。
+            还没有已回答记录。可以到「知识补充」右侧的问答测试里试一条。
           </div>
         </div>
 
@@ -186,8 +171,8 @@ defineExpose({ focusMessages })
             @click="emit('navigate', 'reply')"
           >
             <div class="aq-main">
-              <div class="aq-title">{{ ticket.question }}</div>
-              <div class="aq-answer">{{ ticket.conversationName ? ticket.conversationName + ' · ' : '' }}{{ ticket.askerName || ticket.asker }} · {{ ticket.subtype }}</div>
+              <ExpandText class="aq-title" :text="ticket.question" />
+              <ExpandText class="aq-answer" :text="`${ticket.conversationName ? ticket.conversationName + ' · ' : ''}${ticket.askerName || ticket.asker} · ${ticket.subtype}`" />
             </div>
             <div class="a-side">
               <div class="a-time">{{ ticket.time }}</div>
@@ -199,72 +184,13 @@ defineExpose({ focusMessages })
           <div v-else-if="!pendingRows.length" class="empty-state">没有待处理工单。</div>
         </div>
 
-        <div v-if="metrics.pending" class="pending-teaser">
-          <span class="pt-count">{{ metrics.pending }}</span>
-          <div class="pt-copy">
-            <div class="pt-title">待处理 · 最近 3 条</div>
-            <div class="pt-desc">{{ pendingTeaser }}</div>
-          </div>
-          <button type="button" class="pt-link" @click="emit('navigate', 'reply')">去处理 →</button>
-        </div>
-
         <div class="panel-foot">
           <span>自动回复 {{ autoReplyRate }}% · 转人工 {{ summary?.handoffRate ?? 0 }}%</span>
           <span>{{ metrics.answered }} ANSWERED</span>
         </div>
       </section>
 
-      <section class="hub-modules">
-        <div class="module-head">
-          <span>功能模块</span>
-          <span>4 MODULES</span>
-        </div>
-        <div class="module-grid">
-          <button type="button" class="module-card glass" @click="emit('navigate', 'test')">
-            <div class="module-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v11H9l-4 3.2v-3.2H4z" /><path d="M9 9.2c0-1.2 1-2 2.6-2s2.6.8 2.6 2c0 1.8-2.6 1.6-2.6 3.4" /><circle cx="11.6" cy="14.6" r=".6" fill="currentColor" stroke="none" /></svg>
-            </div>
-            <div class="module-kicker">01 · TEST</div>
-            <div class="module-title">问答测试</div>
-            <div class="module-desc">输入一个问题，查看命中知识与回答</div>
-            <div class="module-meta">近 7 天未命中 {{ summary?.missed7d ?? 0 }} 条</div>
-            <span class="module-arrow">→</span>
-          </button>
-
-          <button type="button" class="module-card glass" @click="emit('navigate', 'knowledge')">
-            <div class="module-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14v15H5z" /><path d="M8.5 8h7M8.5 11.5h7M8.5 15h4" /></svg>
-            </div>
-            <div class="module-kicker">02 · KNOWLEDGE</div>
-            <div class="module-title">知识条目</div>
-            <div class="module-desc">检索、编辑和复核已上线的回答</div>
-            <div class="module-meta">{{ summary?.knowledgeOnline ?? 0 }} 条上线 · {{ summary?.knowledgeReview ?? 0 }} 待复核</div>
-            <span class="module-arrow">→</span>
-          </button>
-
-          <button type="button" class="module-card glass" @click="emit('navigate', 'capture')">
-            <div class="module-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3.5" width="16" height="17" rx="2.5" /><path d="M12 8v8M8 12h8" /></svg>
-            </div>
-            <div class="module-kicker">03 · CAPTURE</div>
-            <div class="module-title">知识补充</div>
-            <div class="module-desc">从真实提问沉淀新的标准回答</div>
-            <div class="module-meta">本周已补充 {{ summary?.capturedThisWeek ?? 0 }} 条</div>
-            <span class="module-arrow">→</span>
-          </button>
-
-          <button type="button" class="module-card glass" @click="emit('navigate', 'settings')">
-            <div class="module-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h16M4 12h16M4 16.5h10" /><circle cx="18.2" cy="16.5" r="1.5" /></svg>
-            </div>
-            <div class="module-kicker">04 · OPS</div>
-            <div class="module-title">统计 / 设置</div>
-            <div class="module-desc">命中率、运行状态和模型配置</div>
-            <div class="module-meta">命中率 {{ metrics.rate }}% · {{ metrics.errors ? '有异常' : '模型正常' }}</div>
-            <span class="module-arrow">→</span>
-          </button>
-        </div>
-      </section>
+      <MonitorSettings embedded @changed="emit('changed')" />
     </div>
   </div>
 </template>
@@ -275,7 +201,18 @@ defineExpose({ focusMessages })
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
+}
+
+.message-head {
+  align-items: center;
+  padding-bottom: 8px;
+}
+
+.message-head-title {
+  color: rgba(var(--ink-rgb), 0.9);
+  font-size: max(calc(12px * var(--fs, 1)), var(--fs-floor, 12px));
+  letter-spacing: 0.04em;
 }
 
 .message-panel.is-focus-target {
@@ -376,9 +313,8 @@ defineExpose({ focusMessages })
   overflow-y: auto;
 }
 
-@media (max-width: 1120px) {
-  .mon-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.hub-grid > :deep(.mon-panel-settings) {
+  min-height: 0;
+  height: 100%;
 }
 </style>

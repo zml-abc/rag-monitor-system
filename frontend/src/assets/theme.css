@@ -9,27 +9,36 @@
  */
 
 .wb-stage {
-  /* 工作台整体字号放大：小于 11.5px 的文案抬到 11.5px，其余放大约 10%。 */
-  --fs: 1.1;
-  --fs-floor: 11.5px;
+  /* 标准档沿用原先特大档：小于 13.5px 的文案抬到 13.5px，其余放大约 26%。 */
+  --fs: 1.26;
+  --fs-floor: 13.5px;
   /* 浮层（账号卡片等）的底色：深色主题用深蓝，浅色主题用白。 */
   --surface-rgb: 16, 34, 46;
   --danger-rgb: 253, 164, 180;
 }
 
 .wb-stage.wb-font-large {
-  --fs: 1.18;
-  --fs-floor: 12.5px;
+  --fs: 1.42;
+  --fs-floor: 15.5px;
 }
 
 .wb-stage.wb-font-xl {
-  --fs: 1.26;
-  --fs-floor: 13.5px;
+  --fs: 1.6;
+  --fs-floor: 17.5px;
 }
 
-/* 大字号下模块卡片内容变高，去掉装饰性的英文小标题，保证四个模块都能完整显示。 */
-.wb-font-large .module-kicker,
-.wb-font-xl .module-kicker {
+.wb-stage.wb-font-large .rail {
+  width: 268px;
+  flex-basis: 268px;
+}
+
+.wb-stage.wb-font-xl .rail {
+  width: 292px;
+  flex-basis: 292px;
+}
+
+/* 字号抬高后模块卡片内容变高，去掉装饰性的英文小标题，保证四个模块都能完整显示。 */
+.wb-stage .module-kicker {
   display: none;
 }
 
@@ -188,12 +197,13 @@
 }
 
 .wb-light .mon-tab.active {
-  color: rgba(15, 41, 56, 0.96);
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.55));
-  border-color: rgba(255, 255, 255, 0.95);
+  color: rgba(92, 58, 12, 0.98);
+  background: rgba(196, 146, 58, 0.22);
+  border-color: rgba(168, 118, 36, 0.55);
   box-shadow:
-    inset 0 1px 0 #ffffff,
-    0 4px 14px rgba(29, 74, 98, 0.1);
+    inset 0 -2px 0 rgba(168, 118, 36, 0.9),
+    0 4px 14px rgba(29, 74, 98, 0.08);
+  font-weight: 650;
 }
 
 .wb-light .chip {

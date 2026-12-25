@@ -5,7 +5,7 @@
  * 中映射。后端接口清单与运行方式见仓库根目录 README。
  */
 
-export type FormTab = 'workbench' | 'resources' | 'tools' | 'exceptions' | 'unprocessed'
+export type FormTab = 'workbench' | 'resources' | 'manual'
 export type FormMode = 'mock' | 'live'
 export type FormTaskStatus = 'new' | 'parsed' | 'generated'
 export type FormChatRole = 'user' | 'assistant' | 'error' | 'note'

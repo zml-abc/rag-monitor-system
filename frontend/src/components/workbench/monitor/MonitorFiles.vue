@@ -25,6 +25,7 @@ const PARSE_LABEL: Record<string, string> = {
   uploading: '上传中',
   parsing: '解析中',
   parsed: '已解析',
+  out_of_scope: '不在解析范围',
   error: '解析失败',
   ignored: '已忽略',
   held: '待人工处理',

@@ -71,7 +71,7 @@ public class WeComFormGenerationExceptionRepository {
         int safe = Math.max(1, Math.min(100, limit));
         return jdbc.query("SELECT form_task_id, task_name, source, file_task_id, reason, reported_at, "
                 + "updated_at, resolved_at FROM wecom_form_generation_exception "
-                + "WHERE resolved_at IS NULL ORDER BY reported_at DESC LIMIT ?", ROW, safe);
+                + "WHERE resolved_at IS NULL ORDER BY reported_at DESC, form_task_id DESC LIMIT ?", ROW, safe);
     }
 
     public long countOpen() {

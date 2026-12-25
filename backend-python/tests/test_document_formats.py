@@ -175,8 +175,8 @@ class DocumentFormatsTest(unittest.TestCase):
         names = [row["name"] for row in parsed["rows"]]
         self.assertEqual(names, ["图书A", "合同设备", "电磁蒸柜"])
         statuses = {f["name"]: f["status"] for f in parsed["files"]}
-        self.assertEqual(statuses["测试\\采购合同.pdf"], "ok")
-        self.assertEqual(statuses["测试\\采购食堂设施设备合同.docx"], "ok")
+        self.assertEqual(statuses["测试/采购合同.pdf"], "ok")
+        self.assertEqual(statuses["测试/采购食堂设施设备合同.docx"], "ok")
 
     def test_empty_txt_is_no_items_without_model_call(self):
         def fail(*args, **kwargs):

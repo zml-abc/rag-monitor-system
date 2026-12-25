@@ -232,11 +232,18 @@ def call_chat(messages, profile_id=None, max_tokens=None, temperature=0.2, timeo
         raise RuntimeError("模型调用失败：没有返回内容")
     try:
         data = json.loads(raw)
-        content = data["choices"][0]["message"]["content"]
+        choice = data["choices"][0]
+        content = choice["message"].get("content")
+        if isinstance(content, list):
+            content = "".join(
+                str(part.get("text") or "") for part in content if isinstance(part, dict))
+        if content is None:
+            content = ""
+        finish_reason = choice.get("finish_reason") or ""
     except Exception:
         raise RuntimeError("模型返回格式不是 OpenAI chat/completions：" + raw[:200])
     return {"ok": True, "reply": content, "profile": profile.get("name"), "model": model,
-            "usage": data.get("usage")}
+            "usage": data.get("usage"), "finish_reason": finish_reason}
 
 
 def test_connection(profile_id=None):
@@ -422,10 +429,41 @@ def extract_items_multimodal(parts, hint=""):
             t = str(part["text"])[:text_budget]
             text_budget -= len(t)
             content.append({"type": "text", "text": f"--- {label} ---\n{t}"})
-    r = call_chat([{"role": "system", "content": EXTRACT_PROMPT},
-                   {"role": "user", "content": content}],
-                  max_tokens=6000, temperature=0, timeout=240)
-    return _parse_items_reply(r.get("reply") or "")
+    return _extract_items_with_retry(content)
+
+
+EXTRACT_MAX_TOKENS = 16000
+EXTRACT_RETRY_TOKENS = 32000
+
+
+def _extract_items_with_retry(content):
+    """识别物品清单。输出被截断或正文为空时，加大输出额度再试一次。"""
+    last_error = None
+    for max_tokens in (EXTRACT_MAX_TOKENS, EXTRACT_RETRY_TOKENS):
+        r = call_chat([{"role": "system", "content": EXTRACT_PROMPT},
+                       {"role": "user", "content": content}],
+                      max_tokens=max_tokens, temperature=0, timeout=240)
+        reply = r.get("reply") or ""
+        try:
+            rows = _parse_items_reply(reply)
+        except RuntimeError as exc:
+            last_error = exc
+            if max_tokens == EXTRACT_RETRY_TOKENS or not _extract_reply_incomplete(reply, r.get("finish_reason")):
+                raise
+            continue
+        if rows or not _extract_reply_incomplete(reply, r.get("finish_reason")):
+            return rows
+        last_error = RuntimeError("模型没有返回 JSON：")
+    if last_error is not None:
+        raise last_error
+    return []
+
+
+def _extract_reply_incomplete(reply, finish_reason):
+    text = (reply or "").strip()
+    if not text or finish_reason == "length":
+        return True
+    return False
 
 
 def extract_items_from_text(text, hint=""):
@@ -434,10 +472,7 @@ def extract_items_from_text(text, hint=""):
     if not text:
         return []
     user = (f"文件：{hint}\n" if hint else "") + "OCR 文本如下：\n" + text[:9000]
-    r = call_chat([{"role": "system", "content": EXTRACT_PROMPT},
-                   {"role": "user", "content": user}],
-                  max_tokens=4096, temperature=0, timeout=180)
-    return _parse_items_reply(r.get("reply") or "")
+    return _extract_items_with_retry([{"type": "text", "text": user}])
 
 
 def model_ready():

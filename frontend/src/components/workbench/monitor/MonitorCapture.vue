@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { checkCapture, listCategories, saveCapture } from '@/api/aiReply'
 import type { CaptureCheck, CaptureInput, CapturePreview } from '@/api/aiReplyTypes'
+import MonitorTest from './MonitorTest.vue'
 
 const props = withDefaults(defineProps<{ seed?: string }>(), { seed: '' })
 const emit = defineEmits<{ 'open-knowledge': []; changed: [] }>()
@@ -187,9 +188,8 @@ onMounted(loadCategories)
             查看知识条目 →
           </button>
         </div>
-      </section>
 
-      <div class="side-stack capture-side">
+        <div class="capture-checks">
         <section class="panel glass preview-card">
           <div class="panel-head">
             <div>
@@ -249,7 +249,10 @@ onMounted(loadCategories)
             <span>1 / 1</span>
           </div>
         </section>
-      </div>
+        </div>
+      </section>
+
+      <MonitorTest embedded @open-capture="applySeed" />
     </div>
   </div>
 </template>
@@ -268,12 +271,23 @@ onMounted(loadCategories)
 }
 
 .capture-form {
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .capture-fields {
-  overflow-y: auto;
+  flex: 0 0 auto;
   padding-right: 2px;
+}
+
+.capture-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.capture-checks .preview-card {
+  grid-column: 1 / -1;
 }
 
 .bare-link,
@@ -307,34 +321,12 @@ onMounted(loadCategories)
 .similar-card,
 .check-card {
   min-height: 0;
+  padding: 12px 14px;
 }
 
-/* 视口较矮时，右栏三张卡片总高度会超过面板。让右栏自己滚动，
-   并给「相似知识」保底高度，避免它被 flex 压扁后把空状态文字截断。 */
-.capture-side {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(var(--ink-rgb), 0.2) transparent;
-}
-
-.capture-side::-webkit-scrollbar {
-  width: 4px;
-}
-
-.capture-side::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.18);
-}
-
-.capture-side::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.similar-card {
-  flex: 1 0 auto;
-  min-height: 180px;
+.similar-card,
+.check-card {
+  min-height: 148px;
 }
 
 .similar-list {
@@ -347,10 +339,8 @@ onMounted(loadCategories)
     overflow-y: auto;
   }
 
-  .capture-side {
-    min-height: 460px;
-    overflow-y: visible;
-    padding-right: 0;
+  .capture-checks {
+    grid-template-columns: 1fr;
   }
 }
 </style>

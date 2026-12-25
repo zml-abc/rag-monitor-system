@@ -3,26 +3,23 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { AI_REPLY_MODE, ASK_LIVE, getMonitorSummary } from '@/api/aiReply'
 import type { MonitorSummary, MonitorTab } from '@/api/aiReplyTypes'
 import MonitorOverview from './MonitorOverview.vue'
-import MonitorTest from './MonitorTest.vue'
 import MonitorKnowledge from './MonitorKnowledge.vue'
 import MonitorCapture from './MonitorCapture.vue'
 import MonitorReply from './MonitorReply.vue'
-import MonitorFiles from './MonitorFiles.vue'
-import MonitorSettings from './MonitorSettings.vue'
 
 const props = withDefaults(defineProps<{ initialTab?: string }>(), { initialTab: 'overview' })
+const emit = defineEmits<{ openForm: [] }>()
 
 const TABS: Array<{ key: MonitorTab; label: string }> = [
   { key: 'overview', label: '监测主页' },
-  { key: 'test', label: '问答测试' },
   { key: 'knowledge', label: '知识条目' },
   { key: 'capture', label: '知识补充' },
-  { key: 'files', label: '群文件解析' },
-  { key: 'settings', label: '统计 / 设置' },
 ]
 
 function validTab(value: string): MonitorTab {
-  return ['overview', 'test', 'knowledge', 'capture', 'reply', 'files', 'settings'].includes(value)
+  if (value === 'settings') return 'overview'
+  if (value === 'test') return 'capture'
+  return ['overview', 'knowledge', 'capture', 'reply'].includes(value)
     ? (value as MonitorTab)
     : 'overview'
 }
@@ -87,7 +84,7 @@ async function openMessages(kind: 'received' | 'answered'): Promise<void> {
   overviewRef.value?.focusMessages(kind)
 }
 
-defineExpose({ applySearch, openMessages })
+defineExpose({ applySearch, openMessages, modelText, matchMeta })
 
 watch(tab, (value) => {
   if (value === 'overview' || value === 'reply') void loadHeader()
@@ -98,13 +95,6 @@ onMounted(loadHeader)
 
 <template>
   <section class="wb-monitor">
-    <div class="monitor-statusbar">
-      <div class="monitor-hero-status">
-        <span class="status-chip"><i></i>{{ modelText }}</span>
-        <span class="monitor-hero-meta">{{ matchMeta }}</span>
-      </div>
-    </div>
-
     <div v-if="tab !== 'reply'" class="mon-tabs glass" role="tablist" aria-label="AI 自动回复子导航">
       <button
         v-for="item in TABS"
@@ -121,8 +111,7 @@ onMounted(loadHeader)
       </button>
     </div>
 
-    <MonitorOverview v-if="tab === 'overview'" ref="overviewRef" @navigate="navigate" />
-    <MonitorTest v-else-if="tab === 'test'" @open-capture="navigate('capture', $event)" />
+    <MonitorOverview v-if="tab === 'overview'" ref="overviewRef" @navigate="navigate" @changed="loadHeader" />
     <MonitorKnowledge
       v-else-if="tab === 'knowledge'"
       ref="knowledgeRef"
@@ -139,11 +128,8 @@ onMounted(loadHeader)
       v-else-if="tab === 'reply'"
       @back="navigate('overview')"
       @changed="loadHeader"
-      @open-files="navigate('files')"
+      @open-files="emit('openForm')"
     />
-    <MonitorFiles v-else-if="tab === 'files'" />
-    <MonitorSettings v-else-if="tab === 'settings'" @changed="loadHeader" />
-
     <div class="mon-foot">
       <span>{{ footerLeft }}</span>
       <span>CORE 02 / MONITORING</span>
@@ -157,22 +143,7 @@ onMounted(loadHeader)
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-
-.monitor-statusbar {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.monitor-statusbar .monitor-hero-status {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 14px;
-  padding-bottom: 0;
+  gap: 10px;
 }
 
 .mon-tabs {
@@ -200,7 +171,7 @@ onMounted(loadHeader)
 
 @media (max-height: 900px) {
   .wb-monitor {
-    gap: 12px;
+    gap: 8px;
   }
 
   .mon-foot {

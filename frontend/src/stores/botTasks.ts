@@ -75,7 +75,7 @@ export const useBotTaskStore = defineStore('botTasks', () => {
     void refresh()
   }
 
-  /** 由机器人状态页开启：每 2 秒拉取一次任务进度，页面隐藏时暂停。 */
+  /** 由任务/状态管理顶部的机器人状态条开启：每 2 秒拉取一次任务进度，页面隐藏时暂停。 */
   function start(): void {
     if (running) return
     running = true

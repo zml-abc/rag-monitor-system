@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
             <div class="panel-title">群文件待补全</div>
             <div class="panel-sub">{{ pendingFiles.length }} files · missing params</div>
           </div>
-          <button type="button" class="link bare-link" @click="emit('openFiles')">群文件解析 →</button>
+          <button type="button" class="link bare-link" @click="emit('openFiles')">自动表单生成 →</button>
         </div>
 
         <div v-if="filesError" class="file-pending-error" role="alert">{{ filesError }}</div>

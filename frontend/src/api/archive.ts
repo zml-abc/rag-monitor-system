@@ -191,6 +191,11 @@ export async function processHeldArchiveFile(id: number): Promise<void> {
   await http.post(`/wecom/archive/files/${id}/process`)
 }
 
+export async function dismissHeldArchiveFile(id: number): Promise<void> {
+  const { data } = await http.post<{ ok: boolean }>(`/wecom/archive/files/${id}/dismiss`)
+  if (!data.ok) throw new Error('这条未处理提示已经不在列表里')
+}
+
 export async function listArchiveGeneratedForms(limit = 100): Promise<ArchiveGeneratedFormsResponse> {
   const { data } = await http.get<ArchiveGeneratedFormsResponse>('/wecom/archive/forms', {
     params: { limit },

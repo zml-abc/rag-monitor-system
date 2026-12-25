@@ -130,6 +130,16 @@ public class WeComArchiveController {
         return result;
     }
 
+    @PostMapping("/files/{id}/dismiss")
+    public Map<String, Object> dismissHeldFile(@PathVariable long id) {
+        boolean updated = fileService.dismissHeld(id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", updated);
+        result.put("updated", updated ? 1 : 0);
+        result.put("held", fileService.heldCount());
+        return result;
+    }
+
     @GetMapping("/files")
     public Map<String, Object> files(@RequestParam(defaultValue = "50") int limit,
                                      @RequestParam(defaultValue = "false") boolean pendingOnly) {

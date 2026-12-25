@@ -205,6 +205,16 @@ public class WeComArchiveFileService {
 
     private void processPending() {
         for (ArchiveFileTask task : fileRepository.findByStatus("pending", 2)) {
+            // 新文件、停机文件点「处理」、失败重试都会经过这里，在下载前统一拦住非入固文件。
+            if (ArchiveScopePolicy.isOutOfScopeName(task.fileName())) {
+                if (fileRepository.markOutOfScope(task.id(), ArchiveScopePolicy.OUT_OF_SCOPE_REASON,
+                        LocalDateTime.now()) > 0) {
+                    generationExceptionRepository.resolve("archive-file-" + task.id());
+                    log.info("[wecom-archive-file] 非入固文件不解析不回群 taskId={} 群={} 发送人={} 文件={}",
+                            task.id(), task.groupName(), task.senderName(), task.fileName());
+                }
+                continue;
+            }
             if (!fileRepository.claimPending(task.id(), LocalDateTime.now())) continue;
             downloadAndSubmit(task);
         }
@@ -275,6 +285,11 @@ public class WeComArchiveFileService {
                 } else if ("error".equals(status)) {
                     String error = job.path("error").asText("解析失败");
                     fileRepository.markParseError(task.id(), error, LocalDateTime.now());
+                    String exceptionReason = (isArchiveLimitError(error) || isNestedArchiveError(error))
+                            ? error : "文件解析失败：" + error;
+                    generationExceptionRepository.report(
+                            "archive-file-" + task.id(), taskDisplayName(task),
+                            "archive", task.id(), exceptionReason);
                     log.warn("[wecom-archive-file] 解析失败 taskId={} 文件={}：{}", task.id(), task.fileName(), error);
                 } else if ("done".equals(status)) {
                     JsonNode result = job.path("result");
@@ -294,6 +309,7 @@ public class WeComArchiveFileService {
                             : ((projectMissing.isEmpty() || allFilesComplete) ? "skipped" : "pending");
                     fileRepository.markParsed(task.id(), formTaskId, itemCount, missingJson, missingText,
                             result.toString(), notifyStatus, LocalDateTime.now());
+                    generationExceptionRepository.resolve("archive-file-" + task.id());
                     if (!formTaskId.isBlank()) {
                         try {
                             formApi.renameTask(formTaskId, task.groupName() + "-" + stripExt(task.fileName()));
@@ -303,41 +319,53 @@ public class WeComArchiveFileService {
                     }
                     log.info("[wecom-archive-file] 解析完成 taskId={} 文件={} 物品数={} 项目参数缺项={} 表单任务={}",
                             task.id(), task.fileName(), itemCount, projectMissing, formTaskId);
+                    String partialFailure = partialFileFailureReason(result);
+                    String exceptionId = formTaskId.isBlank() ? "archive-file-" + task.id() : formTaskId;
                     if (noItems) {
                         String reason = parseFailureReason(result);
-                        if (!formTaskId.isBlank()) {
-                            generationExceptionRepository.report(formTaskId, taskDisplayName(task),
-                                    "archive", task.id(), "文件解析失败：" + reason);
-                        }
+                        generationExceptionRepository.report(exceptionId, taskDisplayName(task),
+                                "archive", task.id(), "文件解析失败：" + reason);
                         log.warn("[wecom-archive-file] 解析未识别到可入库物品 taskId={} 文件={}：{}",
                                 task.id(), task.fileName(), truncate(reason, 500));
-                    } else if ((projectMissing.isEmpty() || allFilesComplete) && !formTaskId.isBlank()) {
-                        try {
-                            autoGenerate(task, formTaskId, missingJson, result);
-                        } catch (Exception e) {
-                            String reason = generationReason(e);
-                            ObjectNode failed = resultObject(result.toString());
-                            failed.put("generationError", truncate(reason, 900));
-                            failed.put("generationFailedAt", LocalDateTime.now().format(TIME));
-                            fileRepository.updateAfterSupplement(task.id(), missingJson,
-                                    failed.toString(), LocalDateTime.now());
-                            generationExceptionRepository.report(formTaskId, taskDisplayName(task),
-                                    "archive", task.id(), reason);
-                            log.warn("[wecom-archive-file] 无缺项文件自动生成失败 taskId={}：{}", task.id(),
-                                    truncate(reason, 500));
+                    } else {
+                        if (!partialFailure.isBlank()) {
+                            generationExceptionRepository.report(exceptionId, taskDisplayName(task),
+                                    "archive", task.id(), "文件解析失败：" + partialFailure);
+                            log.warn("[wecom-archive-file] 部分文件解析失败 taskId={} 文件={}：{}",
+                                    task.id(), task.fileName(), truncate(partialFailure, 500));
                         }
-                    } else if (hasReadyFile && !formTaskId.isBlank()) {
-                        try {
-                            autoGenerateReadyFiles(task, formTaskId, missingJson, result);
-                        } catch (Exception e) {
-                            log.warn("[wecom-archive-file] 多文件先生成可生成文件失败 taskId={}：{}",
-                                    task.id(), truncate(describe(e), 500));
+                        if ((projectMissing.isEmpty() || allFilesComplete) && !formTaskId.isBlank()) {
+                            try {
+                                autoGenerate(task, formTaskId, missingJson, result);
+                            } catch (Exception e) {
+                                String reason = generationReason(e);
+                                ObjectNode failed = resultObject(result.toString());
+                                failed.put("generationError", truncate(reason, 900));
+                                failed.put("generationFailedAt", LocalDateTime.now().format(TIME));
+                                fileRepository.updateAfterSupplement(task.id(), missingJson,
+                                        failed.toString(), LocalDateTime.now());
+                                generationExceptionRepository.report(formTaskId, taskDisplayName(task),
+                                        "archive", task.id(), reason);
+                                log.warn("[wecom-archive-file] 无缺项文件自动生成失败 taskId={}：{}", task.id(),
+                                        truncate(reason, 500));
+                            }
+                        } else if (hasReadyFile && !formTaskId.isBlank()) {
+                            try {
+                                autoGenerateReadyFiles(task, formTaskId, missingJson, result);
+                            } catch (Exception e) {
+                                log.warn("[wecom-archive-file] 多文件先生成可生成文件失败 taskId={}：{}",
+                                        task.id(), truncate(describe(e), 500));
+                            }
                         }
                     }
                 }
             } catch (RestClientResponseException e) {
                 if (e.getStatusCode().value() == 404) {
-                    fileRepository.markParseError(task.id(), "解析任务不存在或已过期", LocalDateTime.now());
+                    String error = "解析任务不存在或已过期";
+                    fileRepository.markParseError(task.id(), error, LocalDateTime.now());
+                    generationExceptionRepository.report(
+                            "archive-file-" + task.id(), taskDisplayName(task),
+                            "archive", task.id(), "文件解析失败：" + error);
                 } else {
                     log.warn("[wecom-archive-file] 轮询解析状态失败 taskId={} HTTP {}",
                             task.id(), e.getStatusCode().value());
@@ -878,6 +906,10 @@ public class WeComArchiveFileService {
         return updated > 0;
     }
 
+    public boolean dismissHeld(long id) {
+        return fileRepository.ignoreHeld(id, LocalDateTime.now()) > 0;
+    }
+
     private void notifyReady() {
         if (!settings.notifyEnabled()) return;
         for (ArchiveFileTask task : fileRepository.findNotifyReady(5)) {
@@ -933,19 +965,50 @@ public class WeComArchiveFileService {
     }
 
     private String buildParseErrorNotifyText(ArchiveFileTask task) {
+        if (isNestedArchiveError(task.parseError())) {
+            return mentionPrefix(task) + task.parseError();
+        }
         return mentionPrefix(task) + "收到，辛苦了。";
+    }
+
+    /** 压缩包里部分文件识别失败时，列出这些文件和原因；全部成功时返回空字符串。 */
+    static String partialFileFailureReason(JsonNode result) {
+        if (result == null) return "";
+        JsonNode files = result.path("files");
+        if (!files.isArray() || files.size() < 2) return "";
+        List<String> failed = new ArrayList<>();
+        int recognized = 0;
+        for (JsonNode file : files) {
+            String status = file.path("status").asText("");
+            int rows = file.path("rows_count").asInt(0);
+            if ("ok".equalsIgnoreCase(status) && rows > 0) {
+                recognized++;
+                continue;
+            }
+            if (!"error".equalsIgnoreCase(status) && !"no_items".equalsIgnoreCase(status)) continue;
+            String name = file.path("name").asText("").trim();
+            String reason = file.path("reason").asText("").trim();
+            if (name.isBlank() && reason.isBlank()) continue;
+            failed.add((name.isBlank() ? "未命名文件" : name) + (reason.isBlank() ? "" : "：" + reason));
+        }
+        if (recognized <= 0 || failed.isEmpty()) return "";
+        return String.join("；", failed);
     }
 
     private static String parseFailureReason(JsonNode result) {
         if (result == null) return "未识别到可入库的物品";
         JsonNode files = result.path("files");
         if (files.isArray()) {
+            List<String> failed = new ArrayList<>();
             for (JsonNode file : files) {
                 String status = file.path("status").asText("");
+                if (!"error".equalsIgnoreCase(status) && !"no_items".equalsIgnoreCase(status)) continue;
+                String name = file.path("name").asText("").trim();
                 String reason = file.path("reason").asText("").trim();
-                if (("error".equalsIgnoreCase(status) || "no_items".equalsIgnoreCase(status))
-                        && !reason.isBlank()) return reason;
+                if (name.isBlank() && reason.isBlank()) continue;
+                failed.add((name.isBlank() ? "未命名文件" : name) + (reason.isBlank() ? "" : "：" + reason));
             }
+            if (!failed.isEmpty()) return String.join("；", failed);
         }
         JsonNode warnings = result.path("warnings");
         if (warnings.isArray() && warnings.size() > 0) {
@@ -1022,6 +1085,15 @@ public class WeComArchiveFileService {
             return "自动表单接口 " + re.getStatusCode().value() + "：" + truncate(body, 500);
         }
         return describe(e);
+    }
+
+    static boolean isArchiveLimitError(String error) {
+        if (error == null || error.isBlank()) return false;
+        return error.contains("上限") && (error.contains("文件过多") || error.contains("过大"));
+    }
+
+    static boolean isNestedArchiveError(String error) {
+        return error != null && error.contains("其他压缩包") && error.contains("重新打包成一个压缩包");
     }
 
     private static String taskDisplayName(ArchiveFileTask task) {

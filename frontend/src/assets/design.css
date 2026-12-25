@@ -122,8 +122,8 @@
 
   /* ---------- left rail ---------- */
   .rail {
-    width: 228px;
-    flex: 0 0 228px;
+    width: 248px;
+    flex: 0 0 248px;
     border-radius: 30px;
     padding: 18px 14px 16px;
     display: flex;
@@ -185,6 +185,7 @@
     font-size: max(calc(13px * var(--fs, 1)), var(--fs-floor, 13px));
     letter-spacing: .035em;
     text-decoration: none;
+    white-space: nowrap;
     transition: background .25s ease, color .25s ease, transform .25s ease;
   }
   .nav-item svg { width: 16px; height: 16px; opacity: .72; flex: 0 0 auto; }
@@ -673,6 +674,7 @@
     font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
     letter-spacing: .10em;
     color: rgba(var(--aqua-rgb), .82);
+    white-space: nowrap;
   }
   .status-chip i {
     width: 4px; height: 4px; border-radius: 50%;
@@ -1104,10 +1106,11 @@
     white-space: nowrap;
   }
   .mon-tab.active {
-    color: rgba(var(--ink-rgb),.95);
-    background: linear-gradient(90deg, rgba(var(--ink-rgb),.15), rgba(var(--ink-rgb),.05));
-    border-color: rgba(var(--ink-rgb),.13);
-    box-shadow: inset 0 1px 0 rgba(var(--ink-rgb),.26);
+    color: rgba(var(--ink-rgb),.98);
+    background: rgba(var(--warm-rgb),.22);
+    border-color: rgba(var(--warm-rgb),.55);
+    box-shadow: inset 0 -2px 0 rgba(var(--warm-rgb),.9);
+    font-weight: 650;
   }
   .tab-count {
     font-family: var(--font-display);
@@ -1288,7 +1291,7 @@
   body[data-monitor-tab="reply"] .mon-tabs { display: none; }
   body[data-monitor-tab="test"] .mon-panel-test { display: flex; }
 
-  .hub-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; }
+  .hub-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(240px, 0.68fr); gap: 18px; }
   .message-panel { padding: 18px 22px; display: flex; flex-direction: column; }
   .seg-row {
     display: flex;
@@ -1320,7 +1323,7 @@
   .seg span { font-family: var(--font-display); font-size: max(calc(9px * var(--fs, 1)), var(--fs-floor, 9px)); color: rgba(var(--ink-rgb),.40); }
   .seg span.warm { color: rgba(var(--warm-rgb),.78); }
   .seg-note { margin-left: auto; font-size: max(calc(6.5px * var(--fs, 1)), var(--fs-floor, 6.5px)); color: rgba(var(--ink-rgb),.22); letter-spacing: .03em; }
-  .answered-list { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-top: 2px; }
+  .answered-list { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 2px; }
   .answered-row {
     display: grid;
     grid-template-columns: 1fr 100px 16px;
@@ -1336,9 +1339,6 @@
     margin-top: 5px;
     font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
     color: rgba(var(--ink-rgb),.32);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .aq-meta {
     display: flex;
@@ -1362,7 +1362,8 @@
     display: flex;
     align-items: center;
     gap: 11px;
-    margin-top: 5px;
+    margin-top: 8px;
+    margin-bottom: 4px;
     padding: 8px 11px;
     border-radius: 10px;
     border: 1px dashed rgba(var(--warm-rgb),.14);
@@ -1375,9 +1376,6 @@
     margin-top: 3px;
     font-size: max(calc(6.8px * var(--fs, 1)), var(--fs-floor, 6.8px));
     color: rgba(var(--ink-rgb),.26);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .pt-link { margin-left: auto; font-size: max(calc(7px * var(--fs, 1)), var(--fs-floor, 7px)); color: rgba(var(--warm-rgb),.56); text-decoration: none; white-space: nowrap; }
 
@@ -1917,7 +1915,7 @@
   .check-row .tail { margin-left: auto; font-size: max(calc(6.8px * var(--fs, 1)), var(--fs-floor, 6.8px)); color: rgba(var(--ink-rgb),.24); }
 
   /* settings */
-  .settings-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+  .settings-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 18px; }
   .settings-form { padding: 18px 24px; display: flex; flex-direction: column; }
   .settings-fields { flex: 1; display: flex; flex-direction: column; gap: 5px; padding-top: 13px; }
   .settings-row {

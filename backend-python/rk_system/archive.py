@@ -31,6 +31,10 @@ TEXT_DOC_EXT = (".docx", ".txt", ".md", ".markdown")
 ARCHIVE_EXT = (".zip", ".rar", ".7z")
 MAX_FILES = 300
 MAX_TOTAL_BYTES = 500 * 1024 * 1024
+NESTED_ARCHIVE_MESSAGE = (
+    "您好，已收到您发送的压缩包。里面还包含其他压缩包，"
+    "麻烦您先解压，再重新打包成一个压缩包后发送，谢谢。"
+)
 MAX_PDF_PAGES = 15
 MAX_PDF_IMAGES = 30
 MAX_TEXT_CHARS = 60000
@@ -40,7 +44,7 @@ _W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 _CACHE = {}
 _CACHE_LOCK = threading.Lock()
-_PARSE_CACHE_VERSION = 2
+_PARSE_CACHE_VERSION = 5
 _DISK_CACHE_DIR = os.path.join(config.OUT_DIR, "parse_cache")
 
 
@@ -118,10 +122,11 @@ def _extract_zip(path, dest):
                  if not i.is_dir() and not i.filename.startswith("__MACOSX/")
                  and os.path.basename(i.filename) not in (".DS_Store", "Thumbs.db")]
         if len(infos) > MAX_FILES:
-            raise RuntimeError(f"压缩包内文件过多（{len(infos)} 个，上限 {MAX_FILES}），请拆分后重试")
+            raise ArchiveLimitError(f"压缩包展开后文件过多（{len(infos)} 个，上限 {MAX_FILES}），请拆分后重试")
         total = sum(i.file_size for i in infos)
         if total > MAX_TOTAL_BYTES:
-            raise RuntimeError(f"压缩包解压后过大（{total / 1048576:.0f} MB，上限 {MAX_TOTAL_BYTES // 1048576} MB）")
+            raise ArchiveLimitError(
+                f"压缩包展开后过大（{total / 1048576:.0f} MB，上限 {MAX_TOTAL_BYTES // 1048576} MB），请拆分后重试")
         for info in infos:
             rel = _safe_rel(_decode_zip_name(info))
             if not rel:
@@ -147,7 +152,7 @@ def _extract_rar(path, dest):
         raise RuntimeError(".rar 读取失败：" + listing.stderr.decode("utf-8", "replace")[:200])
     names = [n for n in listing.stdout.decode("utf-8", "replace").splitlines() if n.strip()]
     if len(names) > MAX_FILES:
-        raise RuntimeError(f"压缩包内文件过多（{len(names)} 个，上限 {MAX_FILES}），请拆分后重试")
+        raise ArchiveLimitError(f"压缩包展开后文件过多（{len(names)} 个，上限 {MAX_FILES}），请拆分后重试")
     proc = subprocess.run([exe, "-xf", path, "-C", dest], capture_output=True, timeout=300, creationflags=flags)
     if proc.returncode != 0:
         raise RuntimeError(".rar 解压失败（可能加密或格式过新）：" + proc.stderr.decode("utf-8", "replace")[:200])
@@ -160,8 +165,19 @@ def _extract_rar(path, dest):
     return entries
 
 
+class ArchiveLimitError(RuntimeError):
+    """压缩包展开后的文件数量或体积超过上限。"""
+
+
+class NestedArchiveError(RuntimeError):
+    """压缩包内还有其他压缩包，需要客户重新打包后再发送。"""
+
+
 def extract_files(path):
-    """返回 (文件列表, 需要清理的临时目录或 None)；不是压缩包时返回 [该文件本身]。"""
+    """返回 (文件列表, 需要清理的临时目录或 None)；不是压缩包时返回 [该文件本身]。
+
+    只展开一层。如果里面还有 zip/rar/7z，停止解析并提示重新打包。
+    """
     if not _is_archive(path):
         return ([{"path": path, "rel": os.path.basename(path), "name": os.path.basename(path),
                   "ext": _ext(path)}], None)
@@ -170,6 +186,10 @@ def extract_files(path):
     dest = tempfile.mkdtemp(prefix="rk_extract_", dir=config.OUT_DIR)
     try:
         entries = _extract_zip(path, dest) if _ext(path) == ".zip" else _extract_rar(path, dest)
+        for entry in entries:
+            entry["rel"] = str(entry.get("rel") or "").replace("\\", "/")
+        if any(entry.get("ext") in ARCHIVE_EXT for entry in entries):
+            raise NestedArchiveError(NESTED_ARCHIVE_MESSAGE)
     except Exception:
         shutil.rmtree(dest, ignore_errors=True)
         raise
@@ -298,13 +318,15 @@ def _parse_pdf(path, rel, name):
                     if img.mode not in ("RGB", "L"):
                         img = img.convert("RGB")
                     if rot:
+                        # 先按图片原始方向识别。有些扫描件页面标了旋转角，图片本身已经是正向的。
+                        raw_ip = os.path.join(tmp, f"p{pi}_{ii}_raw.jpg")
+                        img.save(raw_ip, "JPEG", quality=85)
+                        raw_part = {"kind": "image", "label": f"第{pi + 1}页图片", "path": raw_ip}
+                        parts.append(raw_part)
                         rotated = img.rotate(-rot, expand=True)
                         ip = os.path.join(tmp, f"p{pi}_{ii}.jpg")
                         rotated.save(ip, "JPEG", quality=85)
-                        parts.append({"kind": "image", "label": f"第{pi + 1}页图片", "path": ip})
-                        raw_ip = os.path.join(tmp, f"p{pi}_{ii}_raw.jpg")
-                        img.save(raw_ip, "JPEG", quality=85)
-                        raw_parts.append({"kind": "image", "label": f"第{pi + 1}页图片", "path": raw_ip})
+                        raw_parts.append({"kind": "image", "label": f"第{pi + 1}页图片", "path": ip})
                         has_rotated = True
                     else:
                         ip = os.path.join(tmp, f"p{pi}_{ii}.jpg")
@@ -333,16 +355,15 @@ def _parse_pdf(path, rel, name):
         except Exception as e:
             first_error = e
             rows = []
-        # 有些扫描 PDF 的页面旋转角度是错的，图片本身已经是正向。
-        # 按页面旋转角度识别失败/无结果时，再用图片原始方向重试一次。
+        # 原始方向没有识别出物品时，再按 PDF 页面旋转角重试一次。
         if not rows and has_rotated:
             try:
                 rows = llm.extract_items_multimodal(raw_parts, hint=name)
                 if rows:
-                    warnings.append("按 PDF 页面旋转角度识别失败，已按图片原始方向重试成功")
+                    warnings.append("按图片原始方向识别失败，已按 PDF 页面旋转角度重试成功")
             except Exception as e:
                 if first_error is not None:
-                    raise RuntimeError(f"{first_error}；原始方向重试失败：{e}") from e
+                    raise RuntimeError(f"{first_error}；旋转方向重试失败：{e}") from e
                 raise
         if not rows and first_error is not None:
             raise first_error
@@ -665,7 +686,7 @@ def _parse_archive_raw(path, sheet=None):
         for entry in entries:
             if entry["ext"] in ARCHIVE_EXT:
                 results.append({"name": entry["rel"], "kind": "archive", "status": "ignored",
-                                "reason": "嵌套压缩包暂不自动展开，请先解压后上传", "rows": [],
+                                "reason": NESTED_ARCHIVE_MESSAGE, "rows": [],
                                 "warnings": [], "mapping": {}, "header_row": None})
                 continue
             # 压缩包内所有支持格式都参与解析，不再按文件名跳过合同/发票/报告等文件。

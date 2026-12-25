@@ -7,10 +7,12 @@ defineProps<{
   error: string
   refreshing: boolean
   refreshedAt: string
+  busyId: string
 }>()
 
 const emit = defineEmits<{
   openTask: [formTaskId: string]
+  remove: [item: ArchiveGenerationException]
   refresh: []
 }>()
 </script>
@@ -28,7 +30,7 @@ const emit = defineEmits<{
     </div>
 
     <div class="fx-hint">
-      生成失败或模板、资产分类需要人工修正的任务会显示在这里。
+      生成失败、文件识别失败、压缩包超出数量或大小上限、压缩包里还有压缩包，以及模板、资产分类需要人工修正的任务会显示在这里。
       <span class="fx-updated">最近刷新：{{ refreshedAt || '—' }}</span>
     </div>
     <div v-if="error" class="fx-error" role="alert">{{ error }}</div>
@@ -39,7 +41,7 @@ const emit = defineEmits<{
       <article v-for="item in items" :key="item.formTaskId" class="fx-card">
         <div class="fx-card-head">
           <div class="fx-source">{{ item.sourceLabel || '自动表单生成' }}</div>
-          <span class="fx-tag">待人工修正</span>
+          <span class="fx-tag">{{ item.formTaskId.startsWith('archive-file-') ? '无法解析' : '待人工修正' }}</span>
         </div>
         <div v-if="item.groupName || item.senderName" class="fx-origin">
           <span class="fx-origin-chip"><em>群聊</em>{{ item.groupName || '—' }}</span>
@@ -52,9 +54,24 @@ const emit = defineEmits<{
         <div class="fx-reason">{{ item.reason || '生成失败，请到生成工作台检查' }}</div>
         <div class="fx-footer">
           <span class="fx-time">{{ item.reportedAt }}</span>
-          <button type="button" class="primary-btn fx-btn" @click="emit('openTask', item.formTaskId)">
-            去生成工作台修正 →
-          </button>
+          <div class="fx-actions">
+            <button
+              v-if="!item.formTaskId.startsWith('archive-file-')"
+              type="button"
+              class="primary-btn fx-btn"
+              @click="emit('openTask', item.formTaskId)"
+            >
+              去生成工作台修正 →
+            </button>
+            <button
+              type="button"
+              class="tool-btn fx-delete"
+              :disabled="busyId === item.formTaskId"
+              @click="emit('remove', item)"
+            >
+              {{ busyId === item.formTaskId ? '删除中…' : '删除' }}
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -64,9 +81,10 @@ const emit = defineEmits<{
 <style scoped>
 .form-exceptions {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 24px;
+  padding: 18px 16px;
   border-radius: 22px;
 }
 
@@ -104,7 +122,6 @@ const emit = defineEmits<{
 }
 
 .fx-list {
-  max-width: 1060px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -212,8 +229,21 @@ const emit = defineEmits<{
   font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
 }
 
-.fx-btn {
+.fx-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.fx-btn,
+.fx-delete {
   height: 32px;
+}
+
+.fx-delete {
+  color: rgba(var(--danger-rgb), 0.95);
+  border-color: rgba(var(--danger-rgb), 0.28);
 }
 
 @media (max-width: 720px) {

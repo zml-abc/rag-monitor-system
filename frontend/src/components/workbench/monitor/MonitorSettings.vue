@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { getSettingsBundle, rebuildKnowledgeIndex, saveSettings } from '@/api/aiReply'
 import type { RuntimeSettings, SettingsStats } from '@/api/aiReplyTypes'
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const emit = defineEmits<{ changed: [] }>()
 
 const bundle = ref<{ settings: RuntimeSettings; stats: SettingsStats } | null>(null)
@@ -23,7 +24,6 @@ const message = ref('')
 const error = ref('')
 
 const settings = computed(() => bundle.value?.settings)
-const stats = computed(() => bundle.value?.stats)
 const aibotBotIdPlaceholder = computed(() => {
   const value = settings.value
   if (value?.aibotBotIdHint) return `已配置（${value.aibotBotIdHint}），留空保持不变`
@@ -35,23 +35,6 @@ const aibotSecretPlaceholder = computed(() =>
 const apiKeyPlaceholder = computed(() =>
   settings.value?.apiKeyConfigured ? '已配置（出于安全不回显），留空保持不变' : '未配置，请输入大模型 API Key',
 )
-
-const warningLines = computed(() => {
-  const lines: Array<{ tone: 'warn' | 'ok'; text: string }> = []
-  const value = settings.value
-  if (!value?.aibotEnabled) {
-    lines.push({ tone: 'warn', text: '智能机器人已停用：启用并填好 Bot ID、Secret 后，群内 @机器人 才能提问。' })
-  } else if (!value?.aibotConfigured) {
-    lines.push({ tone: 'warn', text: '智能机器人未配置完整：请填写 Bot ID 和长连接 Secret。' })
-  } else {
-    lines.push({ tone: 'ok', text: '智能机器人已配置：群内 @机器人 可直接提问。' })
-  }
-  lines.push({
-    tone: stats.value?.errors ? 'warn' : 'ok',
-    text: `模型异常 ${stats.value?.errors ?? 0} 条；超时阈值 ${settings.value?.timeoutSeconds ?? 20} 秒。`,
-  })
-  return lines
-})
 
 async function load(): Promise<void> {
   loading.value = true
@@ -130,16 +113,7 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="mon-panel mon-panel-settings wb-monitor-panel">
-    <div class="stats-strip glass">
-      <div><strong>{{ stats?.online ?? 0 }}</strong><span>已上线知识</span></div>
-      <div><strong>{{ stats?.review ?? 0 }}</strong><span>待复核</span></div>
-      <div><strong>{{ stats?.errors ?? 0 }}</strong><span>模型异常</span></div>
-      <div><strong>{{ stats?.pending ?? 0 }}</strong><span>待回复工单</span></div>
-      <div><strong>{{ stats?.matchRate ?? 0 }}%</strong><span>近 30 天命中率</span></div>
-      <div><strong>{{ stats?.total ?? 0 }}</strong><span>近 30 天提问</span></div>
-    </div>
-
+  <div class="mon-panel mon-panel-settings wb-monitor-panel" :class="{ 'is-embedded': props.embedded }">
     <div v-if="error" class="settings-error" role="alert">{{ error }}</div>
 
     <div class="settings-grid">
@@ -235,36 +209,6 @@ onMounted(load)
           <span class="form-note">{{ message }}</span>
         </div>
       </section>
-
-      <div class="side-stack settings-side">
-        <section class="panel glass">
-          <div class="panel-head">
-            <div>
-              <div class="panel-title">知识运行</div>
-              <div class="panel-sub">index health</div>
-            </div>
-            <span class="status-chip"><i></i>{{ stats?.errors ? '需关注' : '正常' }}</span>
-          </div>
-          <div class="runtime-list">
-            <div class="runtime-row"><span>已上线知识</span><span>{{ stats?.online ?? 0 }} 条</span></div>
-            <div class="runtime-row"><span>待复核</span><span>{{ stats?.review ?? 0 }} 条</span></div>
-            <div class="runtime-row"><span>近 30 天命中率</span><span>{{ stats?.matchRate ?? 0 }}%</span></div>
-            <div class="runtime-row"><span>上次重建</span><span>{{ settings?.lastRebuild || '—' }}</span></div>
-          </div>
-        </section>
-
-        <section class="panel glass warning-card">
-          <div class="panel-head">
-            <div>
-              <div class="panel-title">运行提示</div>
-              <div class="panel-sub">attention</div>
-            </div>
-          </div>
-          <div v-for="(line, index) in warningLines" :key="index" class="warning-line" :class="{ muted: line.tone !== 'warn' }">
-            <i :class="line.tone"></i><span>{{ line.text }}</span>
-          </div>
-        </section>
-      </div>
     </div>
   </div>
 </template>
@@ -276,11 +220,6 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.stats-strip {
-  flex: 0 0 68px;
-  min-height: 68px;
 }
 
 .settings-error {
@@ -333,21 +272,44 @@ onMounted(load)
   white-space: nowrap;
 }
 
+.is-embedded {
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px 14px 12px;
+  border-radius: 22px;
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  background: rgba(var(--ink-rgb), 0.02);
+}
+
+.is-embedded .settings-grid {
+  grid-template-columns: 1fr;
+  overflow-y: auto;
+}
+
+.is-embedded .settings-form {
+  padding: 14px 12px;
+}
+
+.is-embedded .panel-head {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.is-embedded .panel-title,
+.is-embedded .panel-sub,
+.is-embedded .status-chip {
+  white-space: nowrap;
+}
+
+.is-embedded .settings-row {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
 @media (max-width: 1120px) {
   .settings-grid {
     grid-template-columns: 1fr;
     overflow-y: auto;
-  }
-
-  .stats-strip {
-    flex: 0 0 auto;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 12px;
-    padding: 12px 0;
-  }
-
-  .settings-side {
-    min-height: 360px;
   }
 }
 </style>

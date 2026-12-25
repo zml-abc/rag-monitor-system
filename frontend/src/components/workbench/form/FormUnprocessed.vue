@@ -12,6 +12,7 @@ defineProps<{
 
 const emit = defineEmits<{
   process: [task: ArchiveFileTaskView]
+  remove: [task: ArchiveFileTaskView]
   refresh: []
 }>()
 
@@ -36,7 +37,7 @@ function formatSize(bytes: number): string {
     </div>
 
     <div class="fu-hint">
-      项目关闭期间，目标群里新出现的文件会列在这里。点击「处理」后才会下载解析，并按缺项结果回群。
+      项目关闭期间收到的文件，点击「处理」后才会下载解析，并按缺项结果回群。折旧、摊销等非入固文件也列在这里，不解析、不回群，请自行处理。
       <span class="fu-updated">最近刷新：{{ refreshedAt || '—' }}</span>
     </div>
     <div v-if="error" class="fu-error" role="alert">{{ error }}</div>
@@ -47,7 +48,7 @@ function formatSize(bytes: number): string {
       <article v-for="item in items" :key="item.id" class="fu-card">
         <div class="fu-card-head">
           <div class="fu-source">{{ item.fileName || '未命名文件' }}</div>
-          <span class="fu-tag">待人工处理</span>
+          <span class="fu-tag">{{ item.parseStatus === 'out_of_scope' ? '不在解析范围' : '待人工处理' }}</span>
         </div>
         <div class="fu-origin">
           <span class="fu-origin-chip"><em>群聊</em>{{ item.groupName || '—' }}</span>
@@ -57,14 +58,25 @@ function formatSize(bytes: number): string {
         <div class="fu-reason">{{ item.parseError || '停机期间收到，等待人工处理' }}</div>
         <div class="fu-footer">
           <span class="fu-time">{{ item.messageTime || item.createdAt }}</span>
-          <button
-            type="button"
-            class="primary-btn fu-btn"
-            :disabled="busyId === item.id"
-            @click="emit('process', item)"
-          >
-            {{ busyId === item.id ? '处理中…' : '处理' }}
-          </button>
+          <div class="fu-actions">
+            <button
+              v-if="item.parseStatus !== 'out_of_scope'"
+              type="button"
+              class="primary-btn fu-btn"
+              :disabled="busyId === item.id"
+              @click="emit('process', item)"
+            >
+              {{ busyId === item.id ? '处理中…' : '处理' }}
+            </button>
+            <button
+              type="button"
+              class="tool-btn fu-delete"
+              :disabled="busyId === item.id"
+              @click="emit('remove', item)"
+            >
+              删除
+            </button>
+          </div>
         </div>
       </article>
     </div>
@@ -74,9 +86,10 @@ function formatSize(bytes: number): string {
 <style scoped>
 .form-unprocessed {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 24px;
+  padding: 18px 16px;
   border-radius: 22px;
 }
 
@@ -114,7 +127,6 @@ function formatSize(bytes: number): string {
 }
 
 .fu-list {
-  max-width: 1060px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -202,8 +214,21 @@ function formatSize(bytes: number): string {
   font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
 }
 
-.fu-btn {
+.fu-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.fu-btn,
+.fu-delete {
   height: 32px;
+}
+
+.fu-delete {
+  color: rgba(var(--danger-rgb), 0.95);
+  border-color: rgba(var(--danger-rgb), 0.28);
 }
 
 @media (max-width: 720px) {

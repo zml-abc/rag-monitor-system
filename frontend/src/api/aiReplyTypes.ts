@@ -7,7 +7,7 @@
 
 export type Confidence = 'high' | 'medium' | 'low'
 export type KnowledgeStatus = 'active' | 'needs_review'
-export type MonitorTab = 'overview' | 'test' | 'knowledge' | 'capture' | 'reply' | 'files' | 'settings'
+export type MonitorTab = 'overview' | 'test' | 'knowledge' | 'capture' | 'reply' | 'settings'
 
 export interface AnsweredMessage {
   id: string

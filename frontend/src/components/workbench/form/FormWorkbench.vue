@@ -86,6 +86,7 @@ const logLines = ref<string[]>([])
 const notice = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 const centerRef = ref<HTMLElement | null>(null)
+const generatedPanelRef = ref<{ refresh: () => Promise<void> } | null>(null)
 
 const renamingId = ref('')
 const renameValue = ref('')
@@ -113,15 +114,6 @@ let applyingParams = false
 let applyingFileParams = false
 
 const activeTask = computed(() => tasks.value.find((task) => task.id === activeId.value) || null)
-
-const filteredTasks = computed(() => {
-  const keyword = search.value.trim().toLowerCase()
-  return tasks.value.filter((task) => {
-    if (statusFilter.value && task.status !== statusFilter.value) return false
-    if (!keyword) return true
-    return `${task.name} ${task.unit_kw || ''}`.toLowerCase().includes(keyword)
-  })
-})
 
 function groupKey(group: ParseGroup | PreviewGroup): string {
   return group.template_id || '__pending__'
@@ -250,11 +242,6 @@ const aiReviewCount = computed(() => {
 
 const availableTemplates = computed(() => templates.value.filter((template) => template.available))
 
-function formatTime(value?: string): string {
-  if (!value) return ''
-  return value.length >= 16 ? `${value.slice(5, 10)} ${value.slice(11, 16)}` : value
-}
-
 function formatSize(size: number): string {
   if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`
   return `${Math.max(1, Math.round(size / 1024))} KB`
@@ -265,26 +252,6 @@ function formatNumber(value: string | number | null | undefined): string {
   const number = Number(value)
   if (!Number.isFinite(number)) return String(value)
   return number.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-}
-
-function statusLabel(status: string): string {
-  if (status === 'generated') return '已生成'
-  if (status === 'parsed') return '已解析'
-  return '待上传'
-}
-
-function statusClass(status: string): string {
-  if (status === 'generated') return 'ok'
-  if (status === 'parsed') return 'aqua'
-  return 'muted'
-}
-
-function taskMeta(task: FormTaskSummary): string {
-  if (task.status === 'new') return '等待上传资料'
-  const chunks = [`${task.item_count || 0} 项`]
-  if (task.missing_count) chunks.push(`缺 ${task.missing_count}`)
-  if (task.generated_count) chunks.push(`${task.generated_count} 张卡`)
-  return chunks.join(' · ')
 }
 
 function flash(message: string): void {
@@ -300,6 +267,18 @@ function addLog(message: string): void {
   const stamp = `${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}`
   logLines.value.push(`${stamp}  ${message}`)
   if (logLines.value.length > 60) logLines.value.splice(0, logLines.value.length - 60)
+}
+
+const refreshingTasks = ref(false)
+
+async function refreshTaskList(): Promise<void> {
+  if (refreshingTasks.value) return
+  refreshingTasks.value = true
+  try {
+    await Promise.all([refreshTasks(true), generatedPanelRef.value?.refresh()])
+  } finally {
+    refreshingTasks.value = false
+  }
 }
 
 async function refreshTasks(selectIfMissing = false): Promise<void> {
@@ -1056,96 +1035,6 @@ defineExpose({ applySearch, openTaskById })
 
 <template>
   <div class="form-workbench">
-    <aside class="panel glass form-task-panel" aria-label="对话与任务">
-      <div class="form-task-head">
-        <div>
-          <div class="panel-title">对话 / 任务</div>
-          <div class="panel-sub">tasks · local</div>
-        </div>
-        <button type="button" class="form-mini primary" @click="newTask">
-          <WbIcon name="plus" :size="10" />
-          新建
-        </button>
-      </div>
-
-      <div class="form-search">
-        <WbIcon name="search" :size="11" />
-        <input
-          ref="searchInput"
-          v-model="search"
-          type="text"
-          placeholder="搜索名称 / 单位…"
-          aria-label="搜索对话"
-        />
-      </div>
-
-      <div class="form-task-tools">
-        <select v-model="statusFilter" class="form-select form-select-sm" aria-label="任务状态筛选">
-          <option value="">全部状态</option>
-          <option value="new">待上传</option>
-          <option value="parsed">已解析</option>
-          <option value="generated">已生成</option>
-        </select>
-        <button type="button" class="form-icon-btn" title="导出任务备份" aria-label="导出任务备份" @click="exportBackup">
-          <WbIcon name="download" :size="12" />
-        </button>
-      </div>
-
-      <div class="form-task-list" :class="{ loading: loadingTasks }">
-        <div
-          v-for="task in filteredTasks"
-          :key="task.id"
-          class="form-task-item"
-          :class="{ active: task.id === activeId }"
-          role="button"
-          tabindex="0"
-          @click="standTask(task)"
-          @keydown.enter.prevent="standTask(task)"
-        >
-          <div class="fti-top">
-            <span class="fti-title" :title="task.name">{{ task.name }}</span>
-            <span class="fti-status" :class="statusClass(task.status)"><i></i>{{ statusLabel(task.status) }}</span>
-          </div>
-          <div class="fti-meta">
-            <span>{{ formatTime(task.updated) }}</span>
-            <span class="fti-sep">·</span>
-            <span>{{ taskMeta(task) }}</span>
-          </div>
-
-          <div class="fti-actions">
-            <button type="button" class="fti-action" title="重命名" @click.stop="renameStart(task)">
-              <WbIcon name="pen" :size="10" />
-            </button>
-            <button type="button" class="fti-action" title="删除对话" @click.stop="deleteStart(task)">
-              <WbIcon name="trash" :size="10" />
-            </button>
-          </div>
-
-          <div v-if="renamingId === task.id" class="fti-rename" @click.stop>
-            <input v-model="renameValue" type="text" aria-label="对话名称" @keydown.enter.prevent="renameCommit" @keydown.esc="renamingId = ''" />
-            <button type="button" @click="renameCommit">确定</button>
-            <button type="button" class="muted" @click="renamingId = ''">取消</button>
-          </div>
-
-          <div v-if="confirmingId === task.id" class="fti-confirm" @click.stop>
-            <span>删除这个对话？</span>
-            <button type="button" class="danger" @click="deleteConfirm(task.id)">删除</button>
-            <button type="button" class="muted" @click="confirmingId = ''">取消</button>
-          </div>
-        </div>
-
-        <div v-if="!filteredTasks.length && !loadingTasks" class="empty-state">
-          <span class="empty-dot" aria-hidden="true"></span>
-          <span>还没有匹配的对话。拖入资料或新建一个对话开始。</span>
-        </div>
-      </div>
-
-      <div class="form-task-foot">
-        <span>{{ filteredTasks.length }} 个对话</span>
-        <span>{{ FORM_FILL_MODE === 'mock' ? '本机演示' : '本机保存' }}</span>
-      </div>
-    </aside>
-
     <div ref="centerRef" class="form-center">
       <section class="panel glass form-card upload-card" :class="{ compact: uploaded }">
         <div class="form-card-head">
@@ -1645,7 +1534,69 @@ defineExpose({ applySearch, openTaskById })
       <div v-if="notice" class="form-toast" role="status">{{ notice }}</div>
     </div>
 
-    <FormGeneratedPanel @edit="openGeneratedForEdit" />
+    <FormGeneratedPanel
+      ref="generatedPanelRef"
+      :tasks="tasks"
+      :active-id="activeId"
+      :search="search"
+      :status-filter="statusFilter"
+      :loading-tasks="loadingTasks"
+      :renaming-id="renamingId"
+      :rename-value="renameValue"
+      :confirming-id="confirmingId"
+      :local-label="FORM_FILL_MODE === 'mock' ? '本机演示' : '本机保存'"
+      @edit="openGeneratedForEdit"
+      @select="standTask"
+      @rename-start="renameStart"
+      @rename-commit="renameCommit"
+      @rename-cancel="renamingId = ''"
+      @update:rename-value="renameValue = $event"
+      @delete-start="deleteStart"
+      @delete-confirm="deleteConfirm"
+      @delete-cancel="confirmingId = ''"
+    >
+      <div class="form-task-embed" aria-label="对话与任务">
+        <div class="form-task-head">
+          <div>
+            <div class="panel-title">对话 / 任务</div>
+            <div class="panel-sub">tasks · local</div>
+          </div>
+          <div class="form-task-actions">
+            <button type="button" class="form-mini primary" @click="newTask">
+              <WbIcon name="plus" :size="10" />
+              新建
+            </button>
+            <button type="button" class="form-mini" :disabled="refreshingTasks" @click="refreshTaskList">
+              <WbIcon name="refresh" :size="10" />
+              {{ refreshingTasks ? '刷新中' : '刷新' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="form-search">
+          <WbIcon name="search" :size="11" />
+          <input
+            ref="searchInput"
+            v-model="search"
+            type="text"
+            placeholder="搜索名称 / 单位…"
+            aria-label="搜索对话"
+          />
+        </div>
+
+        <div class="form-task-tools">
+          <select v-model="statusFilter" class="form-select form-select-sm" aria-label="任务状态筛选">
+            <option value="">全部状态</option>
+            <option value="new">待上传</option>
+            <option value="parsed">已解析</option>
+            <option value="generated">已生成</option>
+          </select>
+          <button type="button" class="form-icon-btn" title="导出任务备份" aria-label="导出任务备份" @click="exportBackup">
+            <WbIcon name="download" :size="12" />
+          </button>
+        </div>
+      </div>
+    </FormGeneratedPanel>
 
   <div v-if="overrideItem" class="form-mask" @click.self="closeOverride">
     <div class="form-modal" role="dialog" aria-modal="true" aria-label="人工修正物品">

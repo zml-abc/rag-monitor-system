@@ -3,10 +3,11 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import {
   deleteKnowledge,
   downloadKnowledgeExport,
+  getSettingsBundle,
   listKnowledge,
   saveKnowledge,
 } from '@/api/aiReply'
-import type { Confidence, KnowledgeItem, KnowledgeStatus } from '@/api/aiReplyTypes'
+import type { Confidence, KnowledgeItem, KnowledgeStatus, RuntimeSettings, SettingsStats } from '@/api/aiReplyTypes'
 
 const props = withDefaults(defineProps<{ initialKeyword?: string }>(), { initialKeyword: '' })
 const emit = defineEmits<{ 'open-capture': [question: string] }>()
@@ -24,6 +25,8 @@ const loading = ref(false)
 const exporting = ref('')
 const error = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const stats = ref<SettingsStats | null>(null)
+const runtime = ref<RuntimeSettings | null>(null)
 
 const modalOpen = ref(false)
 const editingId = ref<number | null>(null)
@@ -186,13 +189,41 @@ function goPage(delta: number): void {
   void load(page.value + delta)
 }
 
+async function loadRuntime(): Promise<void> {
+  try {
+    const bundle = await getSettingsBundle()
+    stats.value = bundle.stats
+    runtime.value = bundle.settings
+  } catch {
+    stats.value = null
+    runtime.value = null
+  }
+}
+
 onMounted(() => {
   void load(0)
+  void loadRuntime()
 })
 </script>
 
 <template>
   <div class="mon-panel mon-panel-knowledge wb-monitor-panel">
+    <div class="stats-strip glass knowledge-stats">
+      <div><strong>{{ stats?.online ?? 0 }}</strong><span>已上线知识</span></div>
+      <div><strong>{{ stats?.review ?? 0 }}</strong><span>待复核</span></div>
+      <div><strong>{{ stats?.errors ?? 0 }}</strong><span>模型异常</span></div>
+      <div><strong>{{ stats?.pending ?? 0 }}</strong><span>待回复工单</span></div>
+      <div><strong>{{ stats?.matchRate ?? 0 }}%</strong><span>近 30 天命中率</span></div>
+      <div><strong>{{ stats?.total ?? 0 }}</strong><span>近 30 天提问</span></div>
+    </div>
+    <div class="knowledge-runtime glass">
+      <span class="knowledge-runtime-title">知识运行</span>
+      <span>已上线 {{ stats?.online ?? 0 }} 条</span>
+      <span>待复核 {{ stats?.review ?? 0 }} 条</span>
+      <span>命中率 {{ stats?.matchRate ?? 0 }}%</span>
+      <span>上次重建 {{ runtime?.lastRebuild || '—' }}</span>
+      <span class="knowledge-runtime-state" :class="{ warn: Boolean(stats?.errors) }">{{ stats?.errors ? '需关注' : '正常' }}</span>
+    </div>
     <section class="panel glass knowledge-panel">
       <div class="knowledge-toolbar">
         <div class="k-title">
@@ -367,6 +398,7 @@ onMounted(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 8px;
 }
 
 .knowledge-panel {
@@ -380,6 +412,43 @@ onMounted(() => {
   background: rgba(251, 113, 133, 0.05);
   color: rgba(251, 179, 190, 0.78);
   font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
+}
+
+.knowledge-stats {
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 8px 12px;
+}
+
+.knowledge-stats strong {
+  font-size: max(calc(16px * var(--fs, 1)), var(--fs-floor, 16px));
+}
+
+.knowledge-runtime {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  color: rgba(var(--ink-rgb), 0.52);
+  font-size: max(calc(8px * var(--fs, 1)), var(--fs-floor, 8px));
+}
+
+.knowledge-runtime-title {
+  color: rgba(var(--ink-rgb), 0.78);
+  font-weight: 600;
+}
+
+.knowledge-runtime-state {
+  margin-left: auto;
+  color: rgba(var(--aqua-rgb), 0.82);
+}
+
+.knowledge-runtime-state.warn {
+  color: rgba(var(--warm-rgb), 0.86);
 }
 
 .k-search {

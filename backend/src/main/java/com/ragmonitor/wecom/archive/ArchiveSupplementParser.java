@@ -20,6 +20,12 @@ public final class ArchiveSupplementParser {
     private static final Pattern NUMBERING = Pattern.compile("^\\d{1,2}\\s*[.、)）]\\s*");
     private static final Pattern FILE_LINE = Pattern.compile(
             "^\\s*文件\\s*(\\d{1,2})\\s*[：:]?\\s*(.*)$");
+    /** 前一个字段的值和「文件2」粘在一起时，从文件标记处切开。只在后面紧跟字段名时切开，避免误伤「文件2室」这类地点。 */
+    private static final Pattern INLINE_FILE_MARKER = Pattern.compile(
+            "(?<=\\S)[ \\t]*(文件\\s*\\d{1,2}\\s*[：:]?\\s*)(?="
+                    + "取得\\s*/?\\s*验收日期|取得验收日期|取得日期|验收日期|日期|"
+                    + "管理部门|部门|管理人|管理员|项目代码|项目编码|"
+                    + "存放地点|地点|存放位置|使用部门|使用人|单位关键字|单位名称|单位)");
 
     private ArchiveSupplementParser() {
     }
@@ -117,7 +123,7 @@ public final class ArchiveSupplementParser {
         List<String> errors = new ArrayList<>();
         if (content == null || content.isBlank()) return new MultiResult(fileFields, errors);
         String normalized = content.replace("\r\n", "\n").replace('\r', '\n').trim();
-        String body = replyAfterQuote(normalized).trim();
+        String body = separateInlineFileMarkers(replyAfterQuote(normalized).trim());
         Integer currentIndex = null;
         StringBuilder currentBody = new StringBuilder();
         java.util.function.BiConsumer<Integer, String> flush = (index, text) -> {
@@ -150,10 +156,17 @@ public final class ArchiveSupplementParser {
     public static boolean hasFileSections(String content) {
         if (content == null || content.isBlank()) return false;
         String normalized = content.replace("\r\n", "\n").replace('\r', '\n');
-        for (String line : replyAfterQuote(normalized.trim()).split("\\n")) {
+        String body = separateInlineFileMarkers(replyAfterQuote(normalized.trim()));
+        for (String line : body.split("\\n")) {
             if (FILE_LINE.matcher(line).matches()) return true;
         }
         return false;
+    }
+
+    /** 把「存放地点=4文件2取得/验收日期=…」拆成两行，分别归到文件1和文件2。 */
+    static String separateInlineFileMarkers(String body) {
+        if (body == null || body.isBlank()) return body == null ? "" : body;
+        return INLINE_FILE_MARKER.matcher(body).replaceAll("\n$1");
     }
 
     /** 引用/回复消息只取分隔线之后的用户回复，避免把被引用的提示文案当成补充内容。 */

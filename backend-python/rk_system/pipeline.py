@@ -86,6 +86,13 @@ def _row_param_values(raw):
     return out
 
 
+def _display_source_name(name):
+    text = str(name or "").replace("\\", "/")
+    if "/" in text:
+        return " / ".join(part for part in text.split("/") if part)
+    return os.path.basename(text)
+
+
 def _file_entries(parsed):
     """返回有物品行的来源文件，并给客户可引用的稳定编号：文件1、文件2…"""
     rows = parsed.get("rows") or []
@@ -107,7 +114,7 @@ def _file_entries(parsed):
             "index": len(out) + 1,
             "label": f"文件{len(out) + 1}",
             "name": name,
-            "display_name": os.path.basename(name.replace("\\", "/")),
+            "display_name": _display_source_name(name),
             "kind": file.get("kind") or os.path.splitext(name)[1].lstrip("."),
             "status": file.get("status"),
             "rows_count": count or file.get("rows_count") or 0,
@@ -119,7 +126,7 @@ def _file_entries(parsed):
         seen.add(source)
         out.append({
             "index": len(out) + 1, "label": f"文件{len(out) + 1}", "name": source,
-            "display_name": os.path.basename(str(source).replace("\\", "/")),
+            "display_name": _display_source_name(source),
             "kind": os.path.splitext(str(source))[1].lstrip("."), "status": "ok",
             "rows_count": count,
         })

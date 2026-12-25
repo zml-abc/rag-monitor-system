@@ -101,12 +101,22 @@ public class WeComArchiveFileRepository {
     public List<ArchiveFileTask> findHeld(int limit) {
         int safe = Math.max(1, Math.min(200, limit));
         return jdbc.query("SELECT " + COLUMNS + " FROM wecom_archive_file_task "
-                + "WHERE parse_status = 'held' ORDER BY COALESCE(message_time, created_at) ASC, id ASC LIMIT ?",
+                + "WHERE parse_status IN ('held', 'out_of_scope') "
+                + "ORDER BY COALESCE(message_time, created_at) DESC, id DESC LIMIT ?",
                 ROW, safe);
     }
 
     public int countHeld() {
-        return (int) count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status = 'held'");
+        return (int) count("SELECT COUNT(*) FROM wecom_archive_file_task "
+                + "WHERE parse_status IN ('held', 'out_of_scope')");
+    }
+
+    /** 非入固文件：不下载、不解析、不回群，只在「文件未处理」里列出。 */
+    public int markOutOfScope(long id, String reason, LocalDateTime now) {
+        return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'out_of_scope', parse_error = ?, "
+                        + "notify_status = 'skipped', notify_error = '', notify_force = 0, updated_at = ? "
+                        + "WHERE id = ? AND parse_status = 'pending'",
+                truncate(reason, 900), Timestamp.valueOf(now), id);
     }
 
     /** 人工确认处理停机期间的文件：转入自动下载解析，并允许回群。 */
@@ -114,6 +124,14 @@ public class WeComArchiveFileRepository {
         return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'pending', parse_error = '', "
                         + "parse_percent = 0, parse_stage = '', notify_status = 'pending', notify_error = '', "
                         + "notify_force = 1, updated_at = ? WHERE id = ? AND parse_status = 'held'",
+                Timestamp.valueOf(now), id);
+    }
+
+    /** 从「文件未处理」列表去掉这条提示，不再下载解析，也不回群。 */
+    public int ignoreHeld(long id, LocalDateTime now) {
+        return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'ignored', "
+                        + "parse_error = '人工删除未处理提示', notify_status = 'skipped', notify_error = '', "
+                        + "updated_at = ? WHERE id = ? AND parse_status IN ('held', 'out_of_scope')",
                 Timestamp.valueOf(now), id);
     }
 
@@ -165,8 +183,10 @@ public class WeComArchiveFileRepository {
     public List<ArchiveFileTask> findParseErrorNotifyReady(int limit) {
         int safe = Math.max(1, Math.min(50, limit));
         return jdbc.query("SELECT " + COLUMNS + " FROM wecom_archive_file_task "
-                + "WHERE parse_status = 'parsed' AND notify_status = 'pending' "
-                + "AND item_count <= 0 ORDER BY id ASC LIMIT ?", ROW, safe);
+                + "WHERE notify_status = 'pending' AND ("
+                + "(parse_status = 'parsed' AND item_count <= 0) "
+                + "OR (parse_status = 'error' AND parse_error LIKE '%其他压缩包%')"
+                + ") ORDER BY id ASC LIMIT ?", ROW, safe);
     }
 
     /** 只有仍处于 pending 的任务才会被领走，避免并发重复处理。 */

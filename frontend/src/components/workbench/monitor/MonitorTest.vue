@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { askQuestion, getMissReport } from '@/api/aiReply'
 import type { AskOutcome, MissReport } from '@/api/aiReplyTypes'
 
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const emit = defineEmits<{ 'open-capture': [question: string] }>()
 
 const question = ref('')
@@ -87,7 +88,7 @@ onMounted(loadMisses)
 </script>
 
 <template>
-  <div class="mon-panel mon-panel-test wb-monitor-panel">
+  <div class="mon-panel mon-panel-test wb-monitor-panel" :class="{ 'is-embedded': props.embedded }">
     <div class="test-grid">
       <section class="panel glass test-panel">
         <div class="panel-head">
@@ -218,6 +219,49 @@ onMounted(loadMisses)
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.mon-panel-test.is-embedded {
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.mon-panel-test.is-embedded .test-grid {
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.mon-panel-test.is-embedded .test-form {
+  flex-wrap: wrap;
+}
+
+.mon-panel-test.is-embedded .test-asker {
+  width: min(140px, 100%);
+}
+
+.mon-panel-test.is-embedded .test-missed {
+  min-height: 0;
+  max-height: 148px;
+  padding: 10px 12px 8px;
+  overflow: hidden;
+}
+
+.mon-panel-test.is-embedded .test-missed .panel-sub,
+.mon-panel-test.is-embedded .gap-bars,
+.mon-panel-test.is-embedded .missed-summary,
+.mon-panel-test.is-embedded .test-missed .panel-foot {
+  display: none;
+}
+
+.mon-panel-test.is-embedded .test-missed .missed-list {
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.mon-panel-test.is-embedded .test-missed .missed-row {
+  padding: 4px 0;
 }
 
 .test-error {

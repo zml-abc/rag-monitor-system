@@ -3,9 +3,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import '@/assets/form.css'
 import { ElNotification } from 'element-plus'
 import {
+  dismissHeldArchiveFile,
   listArchiveGenerationExceptions,
   listHeldArchiveFiles,
   processHeldArchiveFile,
+  resolveArchiveGenerationException,
 } from '@/api/archive'
 import type { ArchiveFileTaskView, ArchiveGenerationException } from '@/api/archive'
 import { FORM_FILL_BASE, FORM_FILL_MODE, getBackendHealth } from '@/api/formFill'
@@ -15,22 +17,19 @@ import FormExceptions from './FormExceptions.vue'
 import FormUnprocessed from './FormUnprocessed.vue'
 import FormWorkbench from './FormWorkbench.vue'
 import FormSettings from './FormSettings.vue'
-import FormTools from './FormTools.vue'
 
 const props = withDefaults(defineProps<{ initialTab?: string }>(), { initialTab: 'workbench' })
 
 const TABS: Array<{ key: FormTab; label: string }> = [
   { key: 'workbench', label: '生成工作台' },
   { key: 'resources', label: '模板 / 模型' },
-  { key: 'tools', label: 'PDF / 图片工具' },
-  { key: 'exceptions', label: '生成异常' },
-  { key: 'unprocessed', label: '文件未处理' },
+  { key: 'manual', label: '人工处理' },
 ]
 
 function validTab(value: string): FormTab {
-  return value === 'resources' || value === 'tools' || value === 'exceptions' || value === 'unprocessed'
-    ? value
-    : 'workbench'
+  if (value === 'resources') return 'resources'
+  if (value === 'manual' || value === 'exceptions' || value === 'unprocessed') return 'manual'
+  return 'workbench'
 }
 
 const tab = ref<FormTab>(validTab(props.initialTab))
@@ -47,6 +46,7 @@ const heldError = ref('')
 const heldRefreshing = ref(false)
 const heldRefreshedAt = ref('')
 const heldBusyId = ref<number | null>(null)
+const exceptionBusyId = ref('')
 let exceptionTimer: number | undefined
 let exceptionsInflight: Promise<void> | null = null
 let heldTimer: number | undefined
@@ -60,6 +60,8 @@ const healthText = computed(() => {
   const total = health.value.templates_total ?? 0
   return total ? `后端已连接 · 模板 ${available}/${total}` : '后端已连接'
 })
+
+const manualCount = computed(() => exceptions.value.length + heldFiles.value.length)
 
 const healthClass = computed(() => {
   if (FORM_FILL_MODE === 'mock') return 'warn'
@@ -143,6 +145,14 @@ async function processHeldFile(task: ArchiveFileTaskView): Promise<void> {
   try {
     await processHeldArchiveFile(task.id)
     await loadHeldFiles(false)
+    if (heldFiles.value.some((item) => item.id === task.id && item.parseStatus === 'out_of_scope')) {
+      ElNotification({
+        title: '不在解析范围',
+        message: `《${task.fileName}》不属于入固类，不会解析也不会回群，请自行处理`,
+        type: 'info',
+      })
+      return
+    }
     ElNotification({
       title: '已开始处理',
       message: `《${task.fileName}》正在下载解析，完成后会按缺项结果回群`,
@@ -155,10 +165,47 @@ async function processHeldFile(task: ArchiveFileTaskView): Promise<void> {
   }
 }
 
+async function removeHeldFile(task: ArchiveFileTaskView): Promise<void> {
+  if (!window.confirm(`确认删除这条未处理提示？\n${task.fileName || '未命名文件'}\n删除后不会再处理这个文件。`)) return
+  heldBusyId.value = task.id
+  try {
+    await dismissHeldArchiveFile(task.id)
+    await loadHeldFiles(false)
+  } catch (error) {
+    ElNotification({
+      title: '删除失败',
+      message: (error as Error).message || '请检查后端状态',
+      type: 'warning',
+    })
+  } finally {
+    heldBusyId.value = null
+  }
+}
+
+async function removeException(item: ArchiveGenerationException): Promise<void> {
+  const title = item.fileName || item.taskName || item.formTaskId
+  if (!window.confirm(`确认删除这条生成异常提示？\n${title}`)) return
+  exceptionBusyId.value = item.formTaskId
+  try {
+    await resolveArchiveGenerationException(item.formTaskId)
+    await loadExceptions(false)
+  } catch (error) {
+    ElNotification({
+      title: '删除失败',
+      message: (error as Error).message || '请检查后端状态',
+      type: 'warning',
+    })
+  } finally {
+    exceptionBusyId.value = ''
+  }
+}
+
 function selectTab(key: FormTab): void {
   tab.value = key
-  if (key === 'exceptions') void loadExceptions()
-  if (key === 'unprocessed') void loadHeldFiles()
+  if (key === 'manual') {
+    void loadExceptions()
+    void loadHeldFiles()
+  }
 }
 
 async function openExceptionTask(formTaskId: string): Promise<void> {
@@ -167,7 +214,7 @@ async function openExceptionTask(formTaskId: string): Promise<void> {
   await workbenchRef.value?.openTaskById(formTaskId)
 }
 
-defineExpose({ applySearch })
+defineExpose({ applySearch, health, healthText, healthClass })
 
 onMounted(async () => {
   void loadExceptions()
@@ -185,13 +232,6 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="wb-form">
-    <div class="form-statusbar">
-      <div class="monitor-hero-status form-hero-status">
-        <span class="status-chip" :class="healthClass" :title="health?.error || ''"><i></i>{{ healthText }}</span>
-        <span class="monitor-hero-meta">17 张模板 · 多模板拆分 · 本机保存</span>
-      </div>
-    </div>
-
     <div class="mon-tabs glass form-tabs" role="tablist" aria-label="自动表单生成子导航">
       <button
         v-for="item in TABS"
@@ -205,11 +245,8 @@ onBeforeUnmount(() => {
       >
         {{ item.label }}
         <span v-if="item.key === 'resources'" class="tab-count">17</span>
-        <span v-if="item.key === 'exceptions' && exceptions.length" class="tab-count exception-count">
-          {{ exceptions.length }}
-        </span>
-        <span v-if="item.key === 'unprocessed' && heldFiles.length" class="tab-count exception-count">
-          {{ heldFiles.length }}
+        <span v-if="item.key === 'manual' && manualCount" class="tab-count exception-count">
+          {{ manualCount }}
         </span>
       </button>
     </div>
@@ -220,28 +257,30 @@ onBeforeUnmount(() => {
         v-show="tab === 'workbench'"
       />
       <FormSettings v-show="tab === 'resources'" />
-      <FormTools v-show="tab === 'tools'" />
-      <FormExceptions
-        v-show="tab === 'exceptions'"
-        :items="exceptions"
-        :loading="exceptionsLoading"
-        :error="exceptionsError"
-        :refreshing="exceptionsRefreshing"
-        :refreshed-at="exceptionsRefreshedAt"
-        @open-task="openExceptionTask"
-        @refresh="refreshExceptions"
-      />
-      <FormUnprocessed
-        v-show="tab === 'unprocessed'"
-        :items="heldFiles"
-        :loading="heldLoading"
-        :error="heldError"
-        :refreshing="heldRefreshing"
-        :refreshed-at="heldRefreshedAt"
-        :busy-id="heldBusyId"
-        @process="processHeldFile"
-        @refresh="refreshHeldFiles"
-      />
+      <div v-show="tab === 'manual'" class="form-manual" aria-label="人工处理">
+        <FormExceptions
+          :items="exceptions"
+          :loading="exceptionsLoading"
+          :error="exceptionsError"
+          :refreshing="exceptionsRefreshing"
+          :refreshed-at="exceptionsRefreshedAt"
+          :busy-id="exceptionBusyId"
+          @open-task="openExceptionTask"
+          @remove="removeException"
+          @refresh="refreshExceptions"
+        />
+        <FormUnprocessed
+          :items="heldFiles"
+          :loading="heldLoading"
+          :error="heldError"
+          :refreshing="heldRefreshing"
+          :refreshed-at="heldRefreshedAt"
+          :busy-id="heldBusyId"
+          @process="processHeldFile"
+          @remove="removeHeldFile"
+          @refresh="refreshHeldFiles"
+        />
+      </div>
     </div>
 
     <div class="mon-foot">
@@ -260,22 +299,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-
-.form-statusbar {
-  flex: 0 0 auto;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.form-hero-status {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 14px;
-  padding-bottom: 0;
+  gap: 10px;
 }
 
 .form-tabs {
@@ -295,6 +319,21 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.form-manual {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 1100px) {
+  .form-manual {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
 }
 
 .mon-foot {
@@ -359,7 +398,7 @@ onBeforeUnmount(() => {
 
 @media (max-height: 900px) {
   .wb-form {
-    gap: 12px;
+    gap: 8px;
   }
 
   .mon-foot {

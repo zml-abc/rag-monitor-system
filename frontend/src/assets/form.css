@@ -62,14 +62,23 @@
   gap: 14px;
 }
 
-.form-task-panel {
-  width: 218px;
-  flex: 0 0 218px;
+.form-task-panel,
+.form-task-embed {
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+
+.form-task-panel {
+  width: 218px;
+  flex: 0 0 218px;
   padding: 15px 13px;
   border-radius: 22px;
+}
+
+.form-task-embed {
+  flex: 0 0 auto;
+  min-height: 0;
 }
 
 .form-center {
@@ -102,7 +111,7 @@
 
 .form-settings {
   display: grid;
-  grid-template-columns: 1.32fr 1fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.72fr);
   gap: 14px;
 }
 
@@ -113,6 +122,50 @@
   flex-direction: column;
   gap: 14px;
   padding-right: 3px;
+}
+
+.form-settings-col:first-child {
+  overflow: hidden;
+}
+
+.form-template-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.form-template-upload {
+  flex: 0 0 auto;
+}
+
+.form-settings-col:last-child .form-card-head {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.form-settings-col:last-child .form-card-copy {
+  flex: 1 1 8em;
+  min-width: 0;
+}
+
+.form-settings-col:last-child .form-card-head .panel-title {
+  white-space: nowrap;
+}
+
+.form-settings-col:last-child .form-card-head > .ftag {
+  margin-left: auto;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.form-settings-col:last-child .form-fields-2 {
+  grid-template-columns: 1fr;
+}
+
+.form-settings-col:last-child .form-action-row,
+.form-settings-col:last-child .form-inline-add {
+  flex-wrap: wrap;
 }
 
 .form-tools {
@@ -138,6 +191,13 @@
   min-width: 0;
   padding: 16px 18px;
   border-radius: 20px;
+}
+
+.form-card.form-template-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 已上传后把上传卡片收窄，给下方识别结果留出更多预览空间。 */
@@ -526,6 +586,22 @@
   border-bottom: 1px solid rgba(var(--ink-rgb), 0.07);
 }
 
+.form-task-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.form-task-actions .form-mini {
+  justify-content: center;
+}
+
+.form-task-actions .form-mini:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .form-search {
   height: 30px;
   margin-top: 9px;
@@ -674,7 +750,9 @@
 }
 
 .form-task-item:hover .fti-actions,
-.form-task-item.active .fti-actions {
+.form-task-item.active .fti-actions,
+.fgp-card:hover .fti-actions,
+.fgp-card.active .fti-actions {
   opacity: 1;
 }
 
@@ -1047,7 +1125,9 @@
 }
 
 .form-template-table {
-  max-height: 420px;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
 }
 
 .ftable {
@@ -2155,6 +2235,18 @@
 
   .form-settings-col {
     overflow: visible;
+  }
+
+  .form-settings-col:first-child {
+    overflow: visible;
+  }
+
+  .form-template-card {
+    flex: 0 0 auto;
+  }
+
+  .form-template-table {
+    max-height: 420px;
   }
 }
 
