@@ -42,6 +42,26 @@ public class WeComArchiveRepository {
         return seq == null ? 0L : seq;
     }
 
+    /** 读取上一次运行留下的存活时间；空表示本机库还没有进入过文件处理。 */
+    public LocalDateTime loadLastAliveAt() {
+        loadCursor();
+        Timestamp value = jdbc.queryForObject(
+                "SELECT last_alive_at FROM wecom_archive_cursor WHERE id = 1", Timestamp.class);
+        return value == null ? null : value.toLocalDateTime();
+    }
+
+    public void markStarted(LocalDateTime startedAt) {
+        loadCursor();
+        jdbc.update("UPDATE wecom_archive_cursor SET started_at = ?, updated_at = ? WHERE id = 1",
+                Timestamp.valueOf(startedAt), Timestamp.valueOf(startedAt));
+    }
+
+    public void touchAlive(LocalDateTime now) {
+        loadCursor();
+        jdbc.update("UPDATE wecom_archive_cursor SET last_alive_at = ?, updated_at = ? WHERE id = 1",
+                Timestamp.valueOf(now), Timestamp.valueOf(now));
+    }
+
     /**
      * 一页消息入库并推进游标。两者在同一事务里，处理失败时不会留下“游标走了但消息没入库”。
      *

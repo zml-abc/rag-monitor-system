@@ -27,6 +27,7 @@ const PARSE_LABEL: Record<string, string> = {
   parsed: '已解析',
   error: '解析失败',
   ignored: '已忽略',
+  held: '待人工处理',
 }
 const NOTIFY_LABEL: Record<string, string> = {
   pending: '待提示',

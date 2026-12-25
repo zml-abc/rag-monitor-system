@@ -130,6 +130,10 @@ CREATE TABLE IF NOT EXISTS wecom_message (
 CREATE TABLE IF NOT EXISTS wecom_archive_cursor (
     id INT PRIMARY KEY,
     last_seq BIGINT NOT NULL DEFAULT 0,
+    -- 本机上一次成功运行的存活时间；空表示这台库还从未进入过文件处理。
+    last_alive_at DATETIME(3) NULL,
+    -- 本次进程启动时间，启动前的文件按首次启动/停机重启分别忽略或转入人工队列。
+    started_at DATETIME(3) NULL,
     updated_at DATETIME NOT NULL,
     KEY idx_archive_cursor_seq (last_seq)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

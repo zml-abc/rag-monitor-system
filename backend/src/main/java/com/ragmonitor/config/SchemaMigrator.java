@@ -44,6 +44,8 @@ public class SchemaMigrator {
         // 群文件提示保护：记录企微消息原始时间，并保留运营人员“手动发送群提示”的覆盖能力。
         ensureColumn("wecom_archive_file_task", "message_time", "DATETIME(3) NULL");
         ensureColumn("wecom_archive_file_task", "notify_force", "TINYINT NOT NULL DEFAULT 0");
+        ensureColumn("wecom_archive_cursor", "last_alive_at", "DATETIME(3) NULL");
+        ensureColumn("wecom_archive_cursor", "started_at", "DATETIME(3) NULL");
         backfillArchiveMessageTime();
     }
 

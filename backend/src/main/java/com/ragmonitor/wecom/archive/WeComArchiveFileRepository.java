@@ -95,7 +95,33 @@ public class WeComArchiveFileRepository {
     public List<ArchiveFileTask> recent(int limit) {
         int safe = Math.max(1, Math.min(200, limit));
         return jdbc.query("SELECT " + COLUMNS + " FROM wecom_archive_file_task "
-                + "WHERE parse_status <> 'ignored' ORDER BY id DESC LIMIT ?", ROW, safe);
+                + "WHERE parse_status NOT IN ('ignored', 'held') ORDER BY id DESC LIMIT ?", ROW, safe);
+    }
+
+    public List<ArchiveFileTask> findHeld(int limit) {
+        int safe = Math.max(1, Math.min(200, limit));
+        return jdbc.query("SELECT " + COLUMNS + " FROM wecom_archive_file_task "
+                + "WHERE parse_status = 'held' ORDER BY COALESCE(message_time, created_at) ASC, id ASC LIMIT ?",
+                ROW, safe);
+    }
+
+    public int countHeld() {
+        return (int) count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status = 'held'");
+    }
+
+    /** 人工确认处理停机期间的文件：转入自动下载解析，并允许回群。 */
+    public int releaseHeld(long id, LocalDateTime now) {
+        return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'pending', parse_error = '', "
+                        + "parse_percent = 0, parse_stage = '', notify_status = 'pending', notify_error = '', "
+                        + "notify_force = 1, updated_at = ? WHERE id = ? AND parse_status = 'held'",
+                Timestamp.valueOf(now), id);
+    }
+
+    /** 进程中断时卡在下载/上传中的任务重新排队。 */
+    public int recoverInterrupted(LocalDateTime now) {
+        return jdbc.update("UPDATE wecom_archive_file_task SET parse_status = 'pending', parse_error = '', "
+                        + "updated_at = ? WHERE parse_status IN ('downloading', 'uploading')",
+                Timestamp.valueOf(now));
     }
 
     public List<ArchiveFileTask> findByStatus(String status, int limit) {
@@ -216,7 +242,8 @@ public class WeComArchiveFileRepository {
 
     public Map<String, Object> stats() {
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status <> 'ignored'"));
+        out.put("total", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status NOT IN ('ignored', 'held')"));
+        out.put("held", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status = 'held'"));
         out.put("pending", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status = 'pending'"));
         out.put("downloading", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status IN ('downloading','uploading')"));
         out.put("parsing", count("SELECT COUNT(*) FROM wecom_archive_file_task WHERE parse_status = 'parsing'"));

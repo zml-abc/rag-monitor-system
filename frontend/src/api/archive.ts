@@ -20,8 +20,16 @@ export interface ArchiveFileTaskView {
   notifyStatus: string
   notifyError: string
   notifyText: string
+  messageTime?: string
   createdAt: string
   updatedAt: string
+}
+
+export interface ArchiveHeldFilesResponse {
+  ok: boolean
+  count: number
+  held: number
+  files: ArchiveFileTaskView[]
 }
 
 export interface ArchiveFileStats {
@@ -170,6 +178,17 @@ export async function retryArchiveFile(id: number): Promise<void> {
 
 export async function notifyArchiveFile(id: number): Promise<void> {
   await http.post(`/wecom/archive/files/${id}/notify`)
+}
+
+export async function listHeldArchiveFiles(limit = 100): Promise<ArchiveHeldFilesResponse> {
+  const { data } = await http.get<ArchiveHeldFilesResponse>('/wecom/archive/files/held', {
+    params: { limit },
+  })
+  return data
+}
+
+export async function processHeldArchiveFile(id: number): Promise<void> {
+  await http.post(`/wecom/archive/files/${id}/process`)
 }
 
 export async function listArchiveGeneratedForms(limit = 100): Promise<ArchiveGeneratedFormsResponse> {

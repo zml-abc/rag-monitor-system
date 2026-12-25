@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import '@/assets/form.css'
-import { listArchiveGenerationExceptions } from '@/api/archive'
-import type { ArchiveGenerationException } from '@/api/archive'
+import { ElNotification } from 'element-plus'
+import {
+  listArchiveGenerationExceptions,
+  listHeldArchiveFiles,
+  processHeldArchiveFile,
+} from '@/api/archive'
+import type { ArchiveFileTaskView, ArchiveGenerationException } from '@/api/archive'
 import { FORM_FILL_BASE, FORM_FILL_MODE, getBackendHealth } from '@/api/formFill'
 import type { FormBackendHealth } from '@/api/formFill'
 import type { FormTab } from '@/api/formFillTypes'
 import FormExceptions from './FormExceptions.vue'
+import FormUnprocessed from './FormUnprocessed.vue'
 import FormWorkbench from './FormWorkbench.vue'
 import FormSettings from './FormSettings.vue'
 import FormTools from './FormTools.vue'
@@ -18,10 +24,13 @@ const TABS: Array<{ key: FormTab; label: string }> = [
   { key: 'resources', label: '模板 / 模型' },
   { key: 'tools', label: 'PDF / 图片工具' },
   { key: 'exceptions', label: '生成异常' },
+  { key: 'unprocessed', label: '文件未处理' },
 ]
 
 function validTab(value: string): FormTab {
-  return value === 'resources' || value === 'tools' || value === 'exceptions' ? value : 'workbench'
+  return value === 'resources' || value === 'tools' || value === 'exceptions' || value === 'unprocessed'
+    ? value
+    : 'workbench'
 }
 
 const tab = ref<FormTab>(validTab(props.initialTab))
@@ -32,8 +41,16 @@ const exceptionsLoading = ref(true)
 const exceptionsError = ref('')
 const exceptionsRefreshing = ref(false)
 const exceptionsRefreshedAt = ref('')
+const heldFiles = ref<ArchiveFileTaskView[]>([])
+const heldLoading = ref(true)
+const heldError = ref('')
+const heldRefreshing = ref(false)
+const heldRefreshedAt = ref('')
+const heldBusyId = ref<number | null>(null)
 let exceptionTimer: number | undefined
 let exceptionsInflight: Promise<void> | null = null
+let heldTimer: number | undefined
+let heldInflight: Promise<void> | null = null
 
 const healthText = computed(() => {
   if (FORM_FILL_MODE === 'mock') return '演示数据'
@@ -90,9 +107,58 @@ function refreshExceptions(): void {
   void loadExceptions(true)
 }
 
+async function fetchHeldFiles(): Promise<void> {
+  const data = await listHeldArchiveFiles(100)
+  heldFiles.value = data.files || []
+  heldError.value = ''
+  heldRefreshedAt.value = nowText()
+}
+
+async function loadHeldFiles(manual = false): Promise<void> {
+  if (manual && heldRefreshing.value) return
+  if (heldInflight) {
+    if (!manual) return
+    await heldInflight
+  }
+  if (manual) heldRefreshing.value = true
+  const request = fetchHeldFiles()
+  heldInflight = request
+  try {
+    await request
+  } catch (error) {
+    heldError.value = (error as Error).message || '未处理文件读取失败'
+  } finally {
+    heldInflight = null
+    heldLoading.value = false
+    if (manual) heldRefreshing.value = false
+  }
+}
+
+function refreshHeldFiles(): void {
+  void loadHeldFiles(true)
+}
+
+async function processHeldFile(task: ArchiveFileTaskView): Promise<void> {
+  heldBusyId.value = task.id
+  try {
+    await processHeldArchiveFile(task.id)
+    await loadHeldFiles(false)
+    ElNotification({
+      title: '已开始处理',
+      message: `《${task.fileName}》正在下载解析，完成后会按缺项结果回群`,
+      type: 'success',
+    })
+  } catch {
+    ElNotification({ title: '处理失败', message: '请检查后端或自动表单服务状态', type: 'warning' })
+  } finally {
+    heldBusyId.value = null
+  }
+}
+
 function selectTab(key: FormTab): void {
   tab.value = key
   if (key === 'exceptions') void loadExceptions()
+  if (key === 'unprocessed') void loadHeldFiles()
 }
 
 async function openExceptionTask(formTaskId: string): Promise<void> {
@@ -105,12 +171,15 @@ defineExpose({ applySearch })
 
 onMounted(async () => {
   void loadExceptions()
+  void loadHeldFiles()
   exceptionTimer = window.setInterval(() => { void loadExceptions() }, 5000)
+  heldTimer = window.setInterval(() => { void loadHeldFiles() }, 5000)
   health.value = await getBackendHealth()
 })
 
 onBeforeUnmount(() => {
   if (exceptionTimer) window.clearInterval(exceptionTimer)
+  if (heldTimer) window.clearInterval(heldTimer)
 })
 </script>
 
@@ -139,6 +208,9 @@ onBeforeUnmount(() => {
         <span v-if="item.key === 'exceptions' && exceptions.length" class="tab-count exception-count">
           {{ exceptions.length }}
         </span>
+        <span v-if="item.key === 'unprocessed' && heldFiles.length" class="tab-count exception-count">
+          {{ heldFiles.length }}
+        </span>
       </button>
     </div>
 
@@ -158,6 +230,17 @@ onBeforeUnmount(() => {
         :refreshed-at="exceptionsRefreshedAt"
         @open-task="openExceptionTask"
         @refresh="refreshExceptions"
+      />
+      <FormUnprocessed
+        v-show="tab === 'unprocessed'"
+        :items="heldFiles"
+        :loading="heldLoading"
+        :error="heldError"
+        :refreshing="heldRefreshing"
+        :refreshed-at="heldRefreshedAt"
+        :busy-id="heldBusyId"
+        @process="processHeldFile"
+        @refresh="refreshHeldFiles"
       />
     </div>
 

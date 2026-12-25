@@ -107,6 +107,29 @@ public class WeComArchiveController {
         return result;
     }
 
+    @GetMapping("/files/held")
+    public Map<String, Object> heldFiles(@RequestParam(defaultValue = "100") int limit) {
+        List<ArchiveFileTask> rows = fileService.heldFiles(limit);
+        List<Map<String, Object>> files = new ArrayList<>();
+        for (ArchiveFileTask task : rows) files.add(fileView(task));
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", true);
+        result.put("count", files.size());
+        result.put("held", fileService.heldCount());
+        result.put("files", files);
+        return result;
+    }
+
+    @PostMapping("/files/{id}/process")
+    public Map<String, Object> processHeldFile(@PathVariable long id) {
+        boolean updated = fileService.processHeld(id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", updated);
+        result.put("updated", updated ? 1 : 0);
+        result.put("held", fileService.heldCount());
+        return result;
+    }
+
     @GetMapping("/files")
     public Map<String, Object> files(@RequestParam(defaultValue = "50") int limit,
                                      @RequestParam(defaultValue = "false") boolean pendingOnly) {
@@ -264,6 +287,7 @@ public class WeComArchiveController {
         item.put("notifyStatus", task.notifyStatus());
         item.put("notifyError", task.notifyError());
         item.put("notifyText", task.notifyText() == null ? "" : task.notifyText());
+        item.put("messageTime", task.messageTime() == null ? "" : task.messageTime().format(TIME));
         item.put("createdAt", task.createdAt() == null ? "" : task.createdAt().format(TIME));
         item.put("updatedAt", task.updatedAt() == null ? "" : task.updatedAt().format(TIME));
         return item;
