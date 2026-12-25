@@ -455,6 +455,37 @@ onMounted(() => {
   flex: 0 1 240px;
 }
 
+.knowledge-toolbar {
+  flex-wrap: wrap;
+}
+
+.k-actions {
+  flex: 0 0 auto;
+}
+
+.k-actions .primary-btn {
+  flex: 0 0 auto;
+  height: 36px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.k-actions .tool-btn {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgba(var(--ink-rgb), 0.14);
+  border-radius: 9px;
+  background: rgba(var(--ink-rgb), 0.05);
+  color: rgba(var(--ink-rgb), 0.78);
+  font-size: max(calc(12px * var(--fs, 1)), var(--fs-floor, 12px));
+}
+
+.k-actions .tool-btn svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.72;
+}
+
 .k-categories {
   flex: 0 1 auto;
   max-width: 390px;
